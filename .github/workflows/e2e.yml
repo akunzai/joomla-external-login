@@ -56,7 +56,7 @@ jobs:
       - name: Pull service images
         working-directory: .devcontainer
         # Tags come from compose.yml (SSOT); only Hub services — not joomla/keycloak.
-        run: docker compose pull mysql traefik
+        run: docker compose pull mysql traefik joomla-localhost-proxy
 
       - name: Resolve Joomla version
         id: joomla-version
