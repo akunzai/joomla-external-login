@@ -45,7 +45,6 @@ jobs:
         run: |
           mkdir -p joomla/logs
           ./generate-certs.sh .secrets
-          echo "127.0.0.1 www.dev.local auth.dev.local" | sudo tee -a /etc/hosts
 
       # Docker image preparation
       - name: Set up Docker Buildx
@@ -57,7 +56,7 @@ jobs:
       - name: Pull service images
         working-directory: .devcontainer
         # Tags come from compose.yml (SSOT); only Hub services — not joomla/keycloak.
-        run: docker compose pull mysql traefik
+        run: docker compose pull mysql traefik joomla-localhost-proxy
 
       - name: Resolve Joomla version
         id: joomla-version

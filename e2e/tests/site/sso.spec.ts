@@ -216,7 +216,7 @@ test.describe('SSO with Keycloak', () => {
       // Keycloak still holds an SSO session from the first attempt, so #username often never
       // appears — wait for a request to the IdP instead of waitForKeycloakPage().
       const idpRequest = page.waitForRequest(
-        (req) => req.url().includes('auth.dev.local'),
+        (req) => req.url().includes('auth.dev.localhost'),
         { timeout: 15000 },
       );
       await siteHomePage.clickExternalLogin();

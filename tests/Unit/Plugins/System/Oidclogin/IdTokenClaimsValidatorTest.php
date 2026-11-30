@@ -22,7 +22,7 @@ class IdTokenClaimsValidatorTest extends TestCase
     private function claims(): array
     {
         return [
-            'iss' => 'https://auth.dev.local:8443/realms/demo',
+            'iss' => 'https://auth.dev.localhost:8443/realms/demo',
             'sub' => '248289761001',
             'aud' => [self::CLIENT],
             'exp' => new DateTimeImmutable('+5 minutes'),
