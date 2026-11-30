@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(DiscoveryValidator::class)]
 class DiscoveryValidatorTest extends TestCase
 {
-    private const ISSUER = 'https://auth.dev.local:8443/realms/demo';
+    private const ISSUER = 'https://auth.dev.localhost:8443/realms/demo';
 
     /**
      * @return array<string, mixed>
@@ -49,11 +49,11 @@ class DiscoveryValidatorTest extends TestCase
     {
         return [
             'empty' => ['', 'not configured'],
-            'http' => ['http://auth.dev.local/realms/demo', 'https'],
+            'http' => ['http://auth.dev.localhost/realms/demo', 'https'],
             'relative' => ['/realms/demo', 'absolute'],
-            'credentials' => ['https://user:pass@auth.dev.local/realms/demo', 'credentials'],
-            'fragment' => ['https://auth.dev.local/realms/demo#x', 'fragment'],
-            'query' => ['https://auth.dev.local/realms/demo?x=1', 'query'],
+            'credentials' => ['https://user:pass@auth.dev.localhost/realms/demo', 'credentials'],
+            'fragment' => ['https://auth.dev.localhost/realms/demo#x', 'fragment'],
+            'query' => ['https://auth.dev.localhost/realms/demo?x=1', 'query'],
         ];
     }
 
@@ -67,7 +67,7 @@ class DiscoveryValidatorTest extends TestCase
     public function testRejectsADocumentWhoseIssuerDiffersFromTheConfiguredIssuer(): void
     {
         $document = $this->keycloakDocument();
-        $document['issuer'] = 'https://auth.dev.local:8443/realms/other';
+        $document['issuer'] = 'https://auth.dev.localhost:8443/realms/other';
 
         $this->assertStringContainsString('does not match', (string) DiscoveryValidator::validate($document, self::ISSUER));
     }
@@ -115,10 +115,10 @@ class DiscoveryValidatorTest extends TestCase
     public static function invalidEndpoints(): array
     {
         return [
-            'http token endpoint' => ['token_endpoint', 'http://auth.dev.local:8443/realms/demo/token', 'https'],
+            'http token endpoint' => ['token_endpoint', 'http://auth.dev.localhost:8443/realms/demo/token', 'https'],
             'foreign token endpoint' => ['token_endpoint', 'https://evil.example/token', 'trusted endpoint host'],
-            'credentials in jwks_uri' => ['jwks_uri', 'https://u:p@auth.dev.local:8443/certs', 'credentials'],
-            'fragment in authorization endpoint' => ['authorization_endpoint', 'https://auth.dev.local:8443/auth#x', 'fragment'],
+            'credentials in jwks_uri' => ['jwks_uri', 'https://u:p@auth.dev.localhost:8443/certs', 'credentials'],
+            'fragment in authorization endpoint' => ['authorization_endpoint', 'https://auth.dev.localhost:8443/auth#x', 'fragment'],
             'foreign userinfo endpoint' => ['userinfo_endpoint', 'https://evil.example/userinfo', 'trusted endpoint host'],
             'foreign end_session endpoint' => ['end_session_endpoint', 'https://evil.example/logout', 'trusted endpoint host'],
             'relative endpoint' => ['token_endpoint', '/token', 'absolute'],
@@ -140,7 +140,7 @@ class DiscoveryValidatorTest extends TestCase
     public function testRejectsANonStringEndpoint(): void
     {
         $document = $this->keycloakDocument();
-        $document['token_endpoint'] = ['https://auth.dev.local:8443/token'];
+        $document['token_endpoint'] = ['https://auth.dev.localhost:8443/token'];
 
         $this->assertStringContainsString('not a string', (string) DiscoveryValidator::validate($document, self::ISSUER));
     }

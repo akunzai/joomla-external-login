@@ -14,14 +14,14 @@ export default defineConfig({
     timeout: 10000,
   },
   use: {
-    baseURL: process.env.BASE_URL || 'https://www.dev.local:8443',
+    baseURL: process.env.BASE_URL || 'https://www.dev.localhost:8443',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'on-first-retry',
     ignoreHTTPSErrors: true,
     launchOptions: {
       args: [
-        '--host-resolver-rules=MAP *dev.local 127.0.0.1',
+        '--host-resolver-rules=MAP *dev.localhost 127.0.0.1',
         '--disable-gpu',
         '--disable-dev-shm-usage',
         '--disable-background-networking',

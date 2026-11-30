@@ -80,7 +80,7 @@ test.describe('OIDC subject binding', () => {
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(email('drift-renamed'));
     await expect(rows.first()).toContainText(`Subject: ${user.sub}`);
-    await expect(rows.first()).toContainText('Issuer: https://auth.dev.local:8443/realms/demo');
+    await expect(rows.first()).toContainText('Issuer: https://auth.dev.localhost:8443/realms/demo');
   });
 
   test('a different subject presenting a bound account\'s email cannot sign in to it', async ({

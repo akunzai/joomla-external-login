@@ -65,7 +65,7 @@ export class KeycloakLoginPage {
 
   async isOnKeycloakPage(): Promise<boolean> {
     const url = this.page.url();
-    return url.includes('auth.dev.local') ||
+    return url.includes('auth.dev.localhost') ||
            this.usernameInput.isVisible({ timeout: 5000 }).catch(() => false);
   }
 

@@ -18,7 +18,7 @@ prerequisite — see Human prerequisites below.
 
 **Proof it ran**: PHPUnit exits 0 with all tests passing (`OK (57 tests, 120 assertions)`), PHPStan reports `[OK] No errors`, and PHP CS Fixer reports no fixable files.
 
-Entry point: `https://www.dev.local:8443`. Test account: admin / credentials in `.devcontainer/README.md`.
+Entry point: `https://www.dev.localhost:8443`. Test account: admin / credentials in `.devcontainer/README.md`. The host resolves `*.dev.localhost` to loopback, so no `/etc/hosts` entry is required.
 
 ## Checks
 
@@ -41,8 +41,7 @@ Run once, by a person. The start command fails until they are done.
 
 - [ ] Install toolchain via `mise install` (PHP 8.4, Composer, Bun)
 - [ ] Run `composer install` in repository root
-- [ ] For E2E / dev stack: trust local certificates (`mkcert -install`) and configure `.secrets/` per `.devcontainer/README.md`
-- [ ] Add `/etc/hosts` entries: `127.0.0.1 www.dev.local auth.dev.local store.dev.local`
+- [ ] For E2E / dev stack: generate TLS materials without `sudo` (`.devcontainer/generate-certs.sh .secrets`). Trusting the CA in a browser, including macOS without `sudo`, is in `.devcontainer/README.md`. `*.dev.localhost` needs no `/etc/hosts` entry.
 
 ## Ports
 

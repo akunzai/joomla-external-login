@@ -129,7 +129,7 @@ if dc_exec joomla test -f /var/www/html/cli/joomla.php; then
   # own string-literal parser (not just JSON's) treats backslash as an escape character and
   # consumes it before Joomla ever sees the value (Registry::__construct() then throws
   # "Error decoding JSON data: Syntax error" on every request that loads this server's params).
-  CAS_PARAMS="{\"autoregister\":\"1\",\"autoupdate\":\"1\",\"autologout\":\"1\",\"ssl\":\"1\",\"url\":\"auth.dev.local\",\"dir\":\"realms/demo/protocol/cas\",\"cas_v3\":\"1\",\"port\":\"8443\",\"username_xpath\":\"string(cas:attributes/cas:email)\",\"name_xpath\":\"string(cas:attributes/cas:display_name)\",\"email_xpath\":\"string(cas:attributes/cas:email)\",\"email_verified_xpath\":\"boolean(not(cas:attributes/cas:emailVerified) or cas:attributes/cas:emailVerified = 'true')\"}"
+  CAS_PARAMS="{\"autoregister\":\"1\",\"autoupdate\":\"1\",\"autologout\":\"1\",\"ssl\":\"1\",\"url\":\"auth.dev.localhost\",\"dir\":\"realms/demo/protocol/cas\",\"cas_v3\":\"1\",\"port\":\"8443\",\"username_xpath\":\"string(cas:attributes/cas:email)\",\"name_xpath\":\"string(cas:attributes/cas:display_name)\",\"email_xpath\":\"string(cas:attributes/cas:email)\",\"email_verified_xpath\":\"boolean(not(cas:attributes/cas:emailVerified) or cas:attributes/cas:emailVerified = 'true')\"}"
   CAS_PARAMS_SQL="${CAS_PARAMS//\'/\'\'}"
   joomla_mysql -e "INSERT IGNORE INTO ${JOOMLA_DB_PREFIX}externallogin_servers (title, published, plugin, ordering, params) VALUES ('Keycloak CAS', 1, 'system.caslogin', 1, '${CAS_PARAMS_SQL}');"
 
@@ -145,14 +145,14 @@ if dc_exec joomla test -f /var/www/html/cli/joomla.php; then
   # fresh devcontainer already exercises OIDC group/role mapping (#239) out of the box.
   # binding_mode: username, matching what the 5.3.0 schema update writes into OIDC servers that
   # existed before it (ADR 0002), so this server keeps 5.2.1's username-claim binding.
-  OIDC_PARAMS='{"autoregister":"1","autoupdate":"1","autologout":"1","post_logout_redirect":"https://www.dev.local:8443/","issuer":"https://auth.dev.local:8443/realms/demo","client_id":"joomla-oidc","client_secret":"dev-oidc-secret","binding_mode":"username","username_claim":"email","name_claim":"name","email_claim":"email","groups_claim":"realm_access.roles"}'
+  OIDC_PARAMS='{"autoregister":"1","autoupdate":"1","autologout":"1","post_logout_redirect":"https://www.dev.localhost:8443/","issuer":"https://auth.dev.localhost:8443/realms/demo","client_id":"joomla-oidc","client_secret":"dev-oidc-secret","binding_mode":"username","username_claim":"email","name_claim":"name","email_claim":"email","groups_claim":"realm_access.roles"}'
   joomla_mysql -e "INSERT IGNORE INTO ${JOOMLA_DB_PREFIX}externallogin_servers (title, published, plugin, ordering, params) VALUES ('Keycloak OIDC', 1, 'system.oidclogin', 2, '${OIDC_PARAMS}');"
 
   echo "Adding OIDC Server definition (subject binding) ..."
   # binding_mode: subject (#304, ADR 0002) - accounts bind to the verified iss + sub, so e2e can
   # change a Keycloak user's email and still reach the same Joomla account. Same Keycloak client
   # as above; no groups_claim, so subject-mode accounts keep the default group.
-  OIDC_SUBJECT_PARAMS='{"autoregister":"1","autoupdate":"1","autologout":"1","post_logout_redirect":"https://www.dev.local:8443/","issuer":"https://auth.dev.local:8443/realms/demo","client_id":"joomla-oidc","client_secret":"dev-oidc-secret","binding_mode":"subject","username_claim":"email","name_claim":"name","email_claim":"email","log_autoupdate":"1","log_not_activated":"1"}'
+  OIDC_SUBJECT_PARAMS='{"autoregister":"1","autoupdate":"1","autologout":"1","post_logout_redirect":"https://www.dev.localhost:8443/","issuer":"https://auth.dev.localhost:8443/realms/demo","client_id":"joomla-oidc","client_secret":"dev-oidc-secret","binding_mode":"subject","username_claim":"email","name_claim":"name","email_claim":"email","log_autoupdate":"1","log_not_activated":"1"}'
   joomla_mysql -e "INSERT IGNORE INTO ${JOOMLA_DB_PREFIX}externallogin_servers (title, published, plugin, ordering, params) VALUES ('Keycloak OIDC (subject)', 1, 'system.oidclogin', 3, '${OIDC_SUBJECT_PARAMS}');"
 
   echo "Configuring External Login module ..."

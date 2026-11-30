@@ -11,13 +11,10 @@
 ## Getting Started
 
 ```sh
-# set up TLS certs in Host
+# set up TLS certs on the host (no sudo; see Local TLS below)
 mkdir -p .secrets
-mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem '*.dev.local'
+mkcert -cert-file .secrets/cert.pem -key-file .secrets/key.pem '*.dev.localhost' localhost
 cp "$(mkcert -CAROOT)/rootCA.pem" .secrets/ca.pem
-
-# set up hosts in Host
-echo "127.0.0.1 auth.dev.local www.dev.local" | sudo tee -a /etc/hosts
 
 # starting container (Joomla 6, default)
 # (use `docker compose` instead if using Docker)
@@ -37,10 +34,48 @@ podman compose -f compose.yml -f compose.debug.yml up -d
 ./joomla/install.sh --force
 ```
 
+## Local TLS
+
+The stack is served at `https://www.dev.localhost:8443` and `https://auth.dev.localhost:8443`.
+
+Names under `.localhost` resolve to loopback on macOS, Windows, and current Linux ([RFC 6761](https://datatracker.ietf.org/doc/html/rfc6761#section-6.3)). Nothing is written to `/etc/hosts`, and that step does not need administrator rights. The certificate is the two-label wildcard `*.dev.localhost`. Chrome and Safari reject a one-label `*.localhost` wildcard.
+
+Issuing the certificate creates `rootCA.pem` under `$(mkcert -CAROOT)` when that CA does not exist yet. Certificate generation does not need `sudo`.
+
+Trust that CA once per machine.
+
+### Machines where `mkcert -install` can write the system trust store
+
+```sh
+mkcert -install
+```
+
+### macOS without `sudo`
+
+`mkcert -install` tries to write `/Library/Keychains/System.keychain` and fails without `sudo`. Import the CA into the personal login keychain instead. macOS asks for the login password or Touch ID. Chrome and Safari honor that user trust setting.
+
+```sh
+# Omit -d so the cert is trusted in the user domain, not the admin domain.
+# https://github.com/FiloSottile/mkcert#supported-root-stores
+security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db "$(mkcert -CAROOT)/rootCA.pem"
+```
+
+Quit Chrome or Safari with `Cmd + Q` if either was already open, then start it again.
+
+### One request, without changing the keychain
+
+```sh
+curl --cacert "$(mkcert -CAROOT)/rootCA.pem" 'https://www.dev.localhost:8443'
+```
+
+Containers trust `.secrets/ca.pem` (a copy of `rootCA.pem`). `generate-certs.sh` uses `mkcert` when it is on `PATH`, and `openssl` otherwise. It never runs `mkcert -install`. Delete the pem files in `.secrets` before regenerating; the script keeps an existing set.
+
+Inside the Compose network those hostnames are Traefik aliases. The host resolver and the container resolver are not the same path. Keycloak's `KC_HOSTNAME` is `auth.dev.localhost`, and the imported realm allows redirects back to `www.dev.localhost`.
+
 ## URLs
 
-- [Joomla!](https://www.dev.local:8443/administrator/)
-- [Keycloak](https://auth.dev.local:8443)
+- [Joomla!](https://www.dev.localhost:8443/administrator/)
+- [Keycloak](https://auth.dev.localhost:8443)
 
 ## Credentials
 

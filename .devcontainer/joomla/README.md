@@ -31,7 +31,7 @@ Upload Package File: `pkg_externallogin.zip`
 ### CAS parameters
 
 - Use SSL: `Yes`
-- URL: `auth.dev.local`
+- URL: `auth.dev.localhost`
 - Path: `realms/demo/protocol/cas`
 - Use CAS 3.0 URL: `Yes`
 - Port: `8443`
@@ -63,7 +63,7 @@ Demo IdP client (Keycloak realm `demo`): confidential client `joomla-oidc` / sec
 
 ### OIDC parameters
 
-- Issuer URL: `https://auth.dev.local:8443/realms/demo`
+- Issuer URL: `https://auth.dev.localhost:8443/realms/demo`
 
 ### Client
 
@@ -82,7 +82,7 @@ Demo IdP client (Keycloak realm `demo`): confidential client `joomla-oidc` / sec
 ### Connection
 
 - Automatic logout: `Yes` (RP-Initiated Logout)
-- Post-logout redirect: `https://www.dev.local:8443/` (optional; browser returns here after IdP logout)
+- Post-logout redirect: `https://www.dev.localhost:8443/` (optional; browser returns here after IdP logout)
 
 OIDC also refuses login when the IdP explicitly sends `email_verified: false` (hardcoded claim check, not a form field).
 

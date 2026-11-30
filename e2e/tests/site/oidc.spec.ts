@@ -205,7 +205,7 @@ test.describe('OIDC login with Keycloak', () => {
       // without the user clicking the External Login module button.
       const authRequestPromise = guestPage.waitForRequest(
         (request) =>
-          request.url().includes('auth.dev.local') &&
+          request.url().includes('auth.dev.localhost') &&
           request.url().includes('/protocol/openid-connect/auth') &&
           request.url().includes('prompt=none'),
         { timeout: 15000 },
@@ -231,7 +231,7 @@ test.describe('OIDC login with Keycloak', () => {
       let secondAuthHit = false;
       const secondAuthListener = (request: { url: () => string }) => {
         if (
-          request.url().includes('auth.dev.local') &&
+          request.url().includes('auth.dev.localhost') &&
           request.url().includes('/protocol/openid-connect/auth')
         ) {
           secondAuthHit = true;

@@ -35,7 +35,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.joomla.entrypoints=websecure
-      - traefik.http.routers.joomla.rule=Host(`www.dev.local`)
+      - traefik.http.routers.joomla.rule=Host(`www.dev.localhost`)
       - traefik.http.services.joomla.loadbalancer.server.port=80
 
   keycloak:
@@ -64,7 +64,7 @@ services:
       # https://www.keycloak.org/server/reverseproxy
       KC_PROXY_HEADERS: xforwarded
       # https://www.keycloak.org/server/all-config
-      KC_HOSTNAME: auth.dev.local
+      KC_HOSTNAME: auth.dev.localhost
       SSL_CERT_FILE: /run/secrets/ca.pem
     secrets:
       - ca.pem
@@ -74,7 +74,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.openmage.entrypoints=websecure
-      - traefik.http.routers.openmage.rule=Host(`auth.dev.local`)
+      - traefik.http.routers.openmage.rule=Host(`auth.dev.localhost`)
       - traefik.http.services.openmage.loadbalancer.server.port=8080
 
   mysql:
@@ -95,9 +95,12 @@ services:
     image: traefik:v3.7
     networks:
       default:
+        # Host resolvers map *.dev.localhost to loopback (RFC 6761).
+        # Container resolvers do not; these aliases send that name to Traefik.
+        # https://datatracker.ietf.org/doc/html/rfc6761#section-6.3
         aliases:
-          - auth.dev.local
-          - www.dev.local
+          - auth.dev.localhost
+          - www.dev.localhost
     volumes:
       - ${CONTAINER_SOCKET_PATH:-${DOCKER_SOCKET_PATH:-/var/run/docker.sock}}:/var/run/docker.sock:ro
       - ./traefik/etc:/etc/traefik

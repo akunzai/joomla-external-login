@@ -16,7 +16,7 @@ class LoginTransactionsTest extends TestCase
      */
     private function data(string $suffix): array
     {
-        return ['nonce' => 'nonce-' . $suffix, 'verifier' => 'verifier-' . $suffix, 'redirect_uri' => 'https://www.dev.local/' . $suffix];
+        return ['nonce' => 'nonce-' . $suffix, 'verifier' => 'verifier-' . $suffix, 'redirect_uri' => 'https://www.dev.localhost/' . $suffix];
     }
 
     public function testConsumeReturnsTheMatchingTransactionOnce(): void
@@ -26,7 +26,7 @@ class LoginTransactionsTest extends TestCase
         [$transaction, $stored] = LoginTransactions::consume($stored, 'state-a', self::NOW + 10);
         $this->assertSame('nonce-a', $transaction['nonce']);
         $this->assertSame('verifier-a', $transaction['verifier']);
-        $this->assertSame('https://www.dev.local/a', $transaction['redirect_uri']);
+        $this->assertSame('https://www.dev.localhost/a', $transaction['redirect_uri']);
 
         [$replayed] = LoginTransactions::consume($stored, 'state-a', self::NOW + 11);
         $this->assertNull($replayed, 'A consumed transaction must not be usable again');

@@ -1,6 +1,6 @@
 import { request, type APIRequestContext } from '@playwright/test';
 
-const KEYCLOAK_URL = 'https://auth.dev.local:8443';
+const KEYCLOAK_URL = 'https://auth.dev.localhost:8443';
 const REALM = 'demo';
 // Compose's KC_BOOTSTRAP_ADMIN_* defaults; override when .devcontainer/.env changes them.
 const ADMIN_USERNAME = process.env.KC_BOOTSTRAP_ADMIN_USERNAME ?? 'admin';
