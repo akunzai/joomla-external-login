@@ -23,8 +23,9 @@ jobs:
         run: |
           get_latest_tag() {
             local major="$1"
+            # Skip tags whose OCI index is still empty before Docker Official Images finish pushing platform manifests.
             curl -s "https://hub.docker.com/v2/repositories/library/joomla/tags?page_size=100&name=${major}.&ordering=last_updated" \
-              | jq -r '.results[].name' \
+              | jq -r '.results[] | select((.images // [] | any(.os == "linux" and .architecture == "amd64")) and (.images // [] | any(.os == "linux" and .architecture == "arm64"))) | .name' \
               | grep -E "^${major}\.[0-9]+\.[0-9]+-apache\$" \
               | sort -V \
               | tail -1 \
