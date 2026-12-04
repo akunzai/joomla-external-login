@@ -85,7 +85,6 @@ class CasloginTest extends TestCase
 
         foreach (['xpath' => $xpath, 'success' => $success, 'server' => $server] as $property => $value) {
             $reflectionProperty = $reflection->getProperty($property);
-            $reflectionProperty->setAccessible(true);
             $reflectionProperty->setValue($plugin, $value);
         }
 
