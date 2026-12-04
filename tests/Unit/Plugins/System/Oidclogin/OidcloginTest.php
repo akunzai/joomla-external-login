@@ -69,7 +69,6 @@ class OidcloginTest extends TestCase
 
         foreach (['claims' => $claims, 'server' => $server] as $property => $value) {
             $reflectionProperty = $reflection->getProperty($property);
-            $reflectionProperty->setAccessible(true);
             $reflectionProperty->setValue($plugin, $value);
         }
 
