@@ -35,6 +35,10 @@ Task runner commands are defined in `composer.json`.
 | Extension package build | `./bundle.sh` |
 | E2E tests (headless) | `cd e2e && bun run --bun test` |
 
+**A flaky test gets its cause fixed.** A sleep, a retry until green, or a
+skip only hides it. Where the cause cannot be found, delete the test and say
+why in the request, so the gap is on the record rather than in the suite.
+
 ## Human prerequisites
 
 Run once, by a person. The start command fails until they are done.
