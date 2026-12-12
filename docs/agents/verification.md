@@ -50,21 +50,13 @@ Run once, by a person. The start command fails until they are done.
 ## Ports
 
 Traefik binds host ports `8080` (HTTP) and `8443` (HTTPS) on loopback (`127.0.0.1`), avoiding collisions with host-level services and rootless container engines (such as Podman). This stack is reached by hostname with port 8443. **Only one
-agent runs the environment at a time**; the lock is `.devcontainer/.lock`.
+agent runs the environment at a time.** Nothing enforces this: check
+`docker compose -f .devcontainer/compose.yml ps` shows it down before starting.
 
 ## Changes that need a deployed environment
 
-These cannot be verified locally. Open the request as a draft, let the
-pipeline deploy, then verify against the deployed environment:
-
-- Third-party IdP live integration with external IdPs (e.g. production Azure AD / Okta / Google Workspace endpoints requiring public domain callbacks): local Keycloak covers standard CAS/OIDC flows, but external tenant-specific IdPs require live callbacks.
-
-Evidence from that environment cites the pipeline or deployment id and
-the commit SHA, and is treated as containing real data: mask, crop, or
-use a dedicated test account.
-
-Agent may deploy to it: **no**.
-Credentials come from GitHub Actions repository secrets.
+None: this repo has no deployed environment. Live external IdPs are
+listed under Not verified.
 
 ## Capturing evidence
 

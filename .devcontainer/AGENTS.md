@@ -73,7 +73,7 @@ docker compose -f .devcontainer/compose.yml exec joomla \
 
 ```sh
 # Joomla error logs (inside container FS layout)
-tail -20 /www/html/administrator/logs/everything.php
+tail -20 /var/www/html/administrator/logs/everything.php
 
 # Container logs
 docker compose -f .devcontainer/compose.yml logs --tail 100 joomla

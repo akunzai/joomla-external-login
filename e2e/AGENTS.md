@@ -2,7 +2,7 @@
 
 **Context-offloaded SOP** for Playwright E2E. Root index: `AGENTS.md`.
 
-Use **`bun` only** (not npm/pnpm/yarn). Runner command is `bun run --bun test` or `bun test:e2e`.
+Use **`bun` only** (not npm/pnpm/yarn). Runner command is `bun run --bun test`.
 
 ## Prerequisites
 
