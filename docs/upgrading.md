@@ -2,6 +2,14 @@
 
 Release-specific steps, newest first. Upload `pkg_externallogin.zip` over the existing package, or use Joomla Update, then check the notes for every version you skipped.
 
+## 5.3.1 (group sync)
+
+On servers with **Auto-update** and a group mapping (OIDC **Groups claim**, CAS **Group xpath**), the groups a login grants now always replace the account's groups.
+
+- **A login that grants no mapped group** (the claim or attribute is missing or empty, or none of its values matches a Joomla group) now puts the account in the server's **User group** only, or the com_users default for new users when the server sets none. Before, the account kept the groups it had.
+- Check that your IdP actually sends the group claim before upgrading: a missing claim (for example Keycloak roles that are only in the access token, see [known limitations](known-limitations.md)) now moves every account on that server to the default group at its next login.
+- Servers without a group mapping, or with Auto-update off, are unchanged.
+
 ## 5.3 (OIDC subject binding)
 
 OIDC servers can bind accounts to the provider's verified issuer and subject (`iss` + `sub`) instead of the username claim, so a changed username or email at the provider no longer moves a person into another account. See [server binding](server-binding.md#which-account-a-login-reaches).

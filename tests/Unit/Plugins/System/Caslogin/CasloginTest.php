@@ -255,15 +255,17 @@ class CasloginTest extends TestCase
         $this->assertFalse(isset($response->groups));
     }
 
-    public function testGroupXpathWithNoMatchingNodesLeavesGroupsUnset(): void
+    public function testGroupXpathWithNoMatchingNodesGrantsNoGroups(): void
     {
+        // Group mapping is configured, so a missing attribute is "no groups" (an empty array),
+        // not "unknown" (null): autoupdate must then drop the groups the user had before.
         $params = ['group_xpath' => 'cas:attributes/cas:role'] + self::BASE_PARAMS;
         $plugin = $this->createPlugin(self::BASE_XML, $params);
         $response = new ExternalAuthenticationResponse();
 
         $this->dispatch($plugin, $response);
 
-        $this->assertFalse(isset($response->groups));
+        $this->assertSame([], $response->groups);
     }
 
     public function testStringGroupIsResolvedViaExternalloginHelperGetGroups(): void

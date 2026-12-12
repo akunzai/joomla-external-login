@@ -342,15 +342,17 @@ class OidcloginTest extends TestCase
         $this->assertSame('ok', $decoded['nested']['name']);
     }
 
-    public function testGroupsClaimMissingFromClaimsLeavesGroupsUnset(): void
+    public function testGroupsClaimMissingFromClaimsGrantsNoGroups(): void
     {
+        // Group mapping is configured, so a missing claim is "no groups" (an empty array),
+        // not "unknown" (null): autoupdate must then drop the groups the user had before.
         $params = self::BASE_PARAMS + ['groups_claim' => 'realm_access.roles'];
         $plugin = $this->createPlugin(self::BASE_CLAIMS, $params);
         $response = new ExternalAuthenticationResponse();
 
         $this->dispatch($plugin, $response);
 
-        $this->assertFalse(isset($response->groups));
+        $this->assertSame([], $response->groups);
     }
 
     public function testGroupsClaimResolvesNestedKeycloakRealmAccessRolesShape(): void

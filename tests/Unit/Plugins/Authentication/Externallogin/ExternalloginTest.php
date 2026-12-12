@@ -75,7 +75,7 @@ class ExternalloginTest extends TestCase
      * only status/type/username/email/fullname back onto the original response object when it
      * differs from the newly-built one.
      */
-    private function bindDispatcherWithProtocolPlugin(object $server, string $username, string $email, array $groups = []): void
+    private function bindDispatcherWithProtocolPlugin(object $server, string $username, string $email, ?array $groups = null): void
     {
         $dispatcher = new Dispatcher();
         $dispatcher->addListener('onExternalLogin', function (Event $event) use ($server, $username, $email, $groups) {
@@ -88,7 +88,7 @@ class ExternalloginTest extends TestCase
             $extResponse->email = $email;
             $extResponse->fullname = 'Test User';
 
-            if (!empty($groups)) {
+            if ($groups !== null) {
                 $extResponse->groups = $groups;
             }
 
@@ -384,5 +384,90 @@ class ExternalloginTest extends TestCase
         $event = $this->dispatch($plugin);
 
         $this->assertSame(Authentication::STATUS_SUCCESS, $event->getAuthenticationResponse()->status);
+    }
+
+    /**
+     * Runs one autoupdate login of user 42 (bound to server 1) and records the
+     * #__user_usergroup_map rows written and whether User::save() ran.
+     *
+     * @return array{values: list<string>, executes: int, user: User}
+     */
+    private function runAutoupdateLogin(?array $groups, string $storedEmail, array $storedGroups): array
+    {
+        $server = (object) ['id' => 1, 'params' => new Registry([
+            'regex_user' => '.*',
+            'regex_email' => '.*',
+            'autoupdate' => 1,
+            'usergroup' => 2,
+        ])];
+        $this->bindDispatcherWithProtocolPlugin($server, 'carol', 'carol@example.com', $groups);
+
+        $recorded = (object) ['values' => [], 'executes' => 0];
+        $query = $this->createMockQuery();
+        $query->method('values')->willReturnCallback(function ($value) use ($query, $recorded) {
+            $recorded->values[] = $value;
+
+            return $query;
+        });
+
+        $existingUser = $this->createMock(User::class);
+        $existingUser->method('load')->willReturn(true);
+        $existingUser->method('save')->willReturn(true);
+        $existingUser->email = $storedEmail;
+        $existingUser->name = 'Test User';
+        $existingUser->groups = $storedGroups;
+
+        $userFactory = $this->createMock(UserFactoryInterface::class);
+        $userFactory->method('loadUserById')->willReturn($existingUser);
+
+        $database = $this->createMock(DatabaseInterface::class);
+        $database->method('getQuery')->willReturn($query);
+        $database->method('createQuery')->willReturn($query);
+        $database->method('loadResult')->willReturnOnConsecutiveCalls(42, 1);
+        $database->method('execute')->willReturnCallback(function () use ($recorded) {
+            $recorded->executes++;
+
+            return true;
+        });
+
+        $container = new Container();
+        $container->set(DatabaseInterface::class, fn () => $database, true);
+        $container->set(UserFactoryInterface::class, fn () => $userFactory, true);
+        $dispatcher = Factory::$container->get(DispatcherInterface::class);
+        $container->set(DispatcherInterface::class, fn () => $dispatcher, true);
+        Factory::$container = $container;
+
+        $event = $this->dispatch($this->createPlugin());
+        $this->assertSame(Authentication::STATUS_SUCCESS, $event->getAuthenticationResponse()->status);
+
+        return ['values' => $recorded->values, 'executes' => $recorded->executes, 'user' => $existingUser];
+    }
+
+    public function testAutoupdateWithNoMappedGroupReplacesOldGroupsWithTheServerDefault(): void
+    {
+        // The IdP revoked the role that mapped to Super Users (8): the old membership must go.
+        $result = $this->runAutoupdateLogin([], 'carol@example.com', [8 => 8]);
+
+        $this->assertSame(2, $result['executes'], 'one DELETE and one INSERT of #__user_usergroup_map');
+        $this->assertSame(['42,2'], $result['values']);
+    }
+
+    public function testAutoupdateWithoutGroupMappingLeavesGroupsAlone(): void
+    {
+        // null: the server maps no groups, so Joomla-side group management stays in charge.
+        $result = $this->runAutoupdateLogin(null, 'carol@example.com', [8 => 8]);
+
+        $this->assertSame(0, $result['executes']);
+        $this->assertSame([], $result['values']);
+    }
+
+    public function testAutoupdateSavesTheNewGroupsWhenTheProfileAlsoChanged(): void
+    {
+        // User::save() syncs the map to $user->groups; it must carry the new groups, not the
+        // loaded ones, or the save would restore a revoked group.
+        $result = $this->runAutoupdateLogin(['3', '3', '4'], 'old@example.com', [8 => 8]);
+
+        $this->assertSame(['42,3', '42,4'], $result['values']);
+        $this->assertSame([3 => 3, 4 => 4], $result['user']->groups);
     }
 }
