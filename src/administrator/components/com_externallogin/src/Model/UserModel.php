@@ -142,34 +142,41 @@ class UserModel extends BaseDatabaseModel
      * Method to disable the external login for a set of user.
      *
      * @param int $sid server id
+     * @param callable(int): bool|null $mayChange Whether the current user may change an account; null allows all
      *
      * @return bool true on success
      *
      * @since   2.1.0
      */
-    public function disableExternalloginGlobal($sid)
+    public function disableExternalloginGlobal($sid, ?callable $mayChange = null)
     {
         // Attempt to change the state of the records.
         $query = $this->_db->getQuery(true);
-        $query->select("user_id");
-        $query->from("#__externallogin_users");
-        $query->where("server_id = '$sid'");
+        $query->select('user_id');
+        $query->from('#__externallogin_users');
+        $query->where('server_id = ' . (int) $sid);
         $this->_db->setQuery($query);
 
         // Get application
         $app = Factory::getApplication();
+        $userIds = [];
 
         try {
-            $userID = $this->_db->loadResult();
+            $userIds = array_map('intval', $this->_db->loadColumn());
         } catch (Exception $exc) {
             $app->enqueueMessage($exc->getMessage(), 'error');
         }
 
-        if (!empty($userID)) {
+        if ($mayChange !== null) {
+            $userIds = array_values(array_filter($userIds, $mayChange));
+        }
+
+        if (!empty($userIds)) {
             $query = $this->_db->getQuery(true);
             $query->delete();
-            $query->from("#__externallogin_users");
-            $query->where("server_id = '$sid'");
+            $query->from('#__externallogin_users');
+            $query->where('server_id = ' . (int) $sid);
+            $query->where('user_id IN (' . implode(',', $userIds) . ')');
             $this->_db->setQuery($query);
 
             try {
@@ -234,6 +241,7 @@ class UserModel extends BaseDatabaseModel
      * Method to enable the external login for all users.
      *
      * @param int $sid The server id
+     * @param callable(int): bool|null $mayChange Whether the current user may change an account; null allows all
      *
      * @throws Exception
      *
@@ -241,7 +249,7 @@ class UserModel extends BaseDatabaseModel
      *
      * @since   2.1.1
      */
-    public function enableExternalloginGlobal($sid)
+    public function enableExternalloginGlobal($sid, ?callable $mayChange = null)
     {
         // Get application
         $app = Factory::getApplication();
@@ -259,8 +267,16 @@ class UserModel extends BaseDatabaseModel
             return false;
         }
 
+        $sid = (int) $sid;
+
         // Check if user is already activated and update/insert value
         foreach ($column as $userID) {
+            $userID = (int) $userID;
+
+            if ($mayChange !== null && !$mayChange($userID)) {
+                continue;
+            }
+
             $query = $this->_db->getQuery(true);
             $query->select("user_id");
             $query->from("#__externallogin_users");

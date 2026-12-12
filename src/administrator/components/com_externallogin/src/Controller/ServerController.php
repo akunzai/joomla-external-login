@@ -18,6 +18,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
+use Joomla\Component\Externallogin\Administrator\Authentication\UserManagementAccess;
 use Joomla\Component\Externallogin\Administrator\Model\ServerModel;
 
 // No direct access to this file
@@ -30,6 +31,28 @@ defined('_JEXEC') or die;
  */
 class ServerController extends FormController
 {
+    /**
+     * A server's settings grant groups to the accounts it logs in and choose which IdP they
+     * trust, so creating one needs com_users core.admin as well.
+     *
+     * @param array $data An array of input data
+     */
+    protected function allowAdd($data = [])
+    {
+        return parent::allowAdd($data) && UserManagementAccess::forCurrentUser()->canConfigureServers();
+    }
+
+    /**
+     * Editing a server needs com_users core.admin as well; see allowAdd().
+     *
+     * @param array $data An array of input data
+     * @param string $key The name of the key for the primary key
+     */
+    protected function allowEdit($data = [], $key = 'id')
+    {
+        return parent::allowEdit($data, $key) && UserManagementAccess::forCurrentUser()->canConfigureServers();
+    }
+
     /**
      * Gets the URL arguments to append to an item redirect.
      *
@@ -83,11 +106,32 @@ class ServerController extends FormController
         $form = Factory::getApplication()->getInput()->get('jform', [], 'array');
         $id = (int) $form['id'];
 
+        // Importing creates and edits accounts and their groups: follow com_users.
+        $access = UserManagementAccess::forCurrentUser();
+
+        if (!$access->canImportAccounts()) {
+            $this->setRedirect(
+                Route::_('index.php?option=com_externallogin&view=upload&tmpl=component&id=' . $id, false),
+                Text::_('JERROR_ALERTNOAUTHOR'),
+                'error'
+            );
+
+            return;
+        }
+
         /** @var ServerModel */
         $model = $this->getModel();
 
         try {
-            $model->upload($form);
+            $skipped = $model->upload($form, $access);
+
+            if ($skipped > 0) {
+                Factory::getApplication()->enqueueMessage(
+                    Text::plural('COM_EXTERNALLOGIN_MSG_UPLOAD_N_ROWS_SKIPPED', $skipped),
+                    'warning'
+                );
+            }
+
             $this->setRedirect(
                 Route::_('index.php?option=com_externallogin&view=success&tmpl=component', false),
                 Text::_('COM_EXTERNALLOGIN_MSG_UPLOAD_SUCCESS')
