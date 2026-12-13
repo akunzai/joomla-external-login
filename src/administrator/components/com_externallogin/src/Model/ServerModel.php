@@ -157,6 +157,28 @@ class ServerModel extends AdminModel
     }
 
     /**
+     * Deleting a server also removes every account binding to it, so it needs the same rights
+     * as configuring one (see ServerController::allowEdit()).
+     *
+     * @param object $record A record object
+     */
+    protected function canDelete($record)
+    {
+        return parent::canDelete($record) && UserManagementAccess::forCurrentUser()->canConfigureServers();
+    }
+
+    /**
+     * Publishing, unpublishing, and ordering decide which servers accept logins, so they need
+     * the same rights as configuring one.
+     *
+     * @param object $record A record object
+     */
+    protected function canEditState($record)
+    {
+        return parent::canEditState($record) && UserManagementAccess::forCurrentUser()->canConfigureServers();
+    }
+
+    /**
      * Only a Super User may make a Super User group the default group of a server, as in
      * com_users: the plugin writes that group to every account the server registers. A server
      * that already has one keeps it when someone else edits its other settings.
