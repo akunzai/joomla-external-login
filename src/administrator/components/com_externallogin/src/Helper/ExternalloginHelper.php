@@ -373,23 +373,35 @@ class ExternalloginHelper
      */
     public static function isServerAlive(string $key, callable $probe): bool
     {
-        /** @var CacheControllerFactoryInterface $factory */
-        $factory = Factory::getContainer()->get(CacheControllerFactoryInterface::class);
-        $cache = $factory->createCacheController('output', [
-            'defaultgroup' => 'com_externallogin.alive',
-            'caching' => true,
-            // Minutes. Short, so a provider that went down or came back is noticed soon.
-            'lifetime' => 1,
-        ])->cache;
         $id = md5($key);
-        $cached = $cache->get($id);
+
+        // This runs on every guest page view, so a cache that cannot be used (a folder that is
+        // not writable, a cache server that is down) must cost the saving, not the page.
+        try {
+            /** @var CacheControllerFactoryInterface $factory */
+            $factory = Factory::getContainer()->get(CacheControllerFactoryInterface::class);
+            $cache = $factory->createCacheController('output', [
+                'defaultgroup' => 'com_externallogin.alive',
+                'caching' => true,
+                // Minutes. Short, so a provider that went down or came back is noticed soon.
+                'lifetime' => 1,
+            ])->cache;
+            $cached = $cache->get($id);
+        } catch (\Throwable) {
+            return $probe();
+        }
 
         if ($cached !== false) {
             return $cached === '1';
         }
 
         $alive = $probe();
-        $cache->store($alive ? '1' : '0', $id);
+
+        try {
+            $cache->store($alive ? '1' : '0', $id);
+        } catch (\Throwable) {
+            // The answer is still good for this request.
+        }
 
         return $alive;
     }

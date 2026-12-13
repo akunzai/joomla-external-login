@@ -101,7 +101,12 @@ class DownloadModel extends BaseDatabaseModel
         $results = $db->loadRowList();
 
         foreach ($results as $result) {
-            fputcsv($file, array_map([ExternalloginHelper::class, 'csvCell'], $result));
+            // Name and email come from users and identity providers. The username stays as it
+            // is: the import matches accounts by it, and Joomla already rejects the quotes and
+            // parentheses a formula needs.
+            $result[1] = ExternalloginHelper::csvCell($result[1]);
+            $result[2] = ExternalloginHelper::csvCell($result[2]);
+            fputcsv($file, $result);
         }
 
         fclose($file);

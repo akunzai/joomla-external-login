@@ -207,6 +207,26 @@ class ExternalloginHelperTest extends TestCase
         $this->assertSame(['1', '0'], $writes->getArrayCopy());
     }
 
+    public function testIsServerAliveStillProbesWhenTheCacheCannotBeUsed(): void
+    {
+        $cache = $this->createMock(\Joomla\CMS\Cache\Cache::class);
+        $cache->method('get')->willReturn(false);
+        $cache->method('store')->willThrowException(new \ValueError('Path must not be empty'));
+        $controller = $this->createMock(\Joomla\CMS\Cache\CacheController::class);
+        $controller->cache = $cache;
+        $factory = $this->createMock(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class);
+        $factory->method('createCacheController')->willReturnOnConsecutiveCalls(
+            $controller,
+            $this->throwException(new \RuntimeException('cache handler unavailable'))
+        );
+        $container = new \Joomla\DI\Container();
+        $container->set(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class, fn () => $factory, true);
+        Factory::$container = $container;
+
+        $this->assertTrue(ExternalloginHelper::isServerAlive('cas.1', fn (): bool => true), 'store() failing');
+        $this->assertFalse(ExternalloginHelper::isServerAlive('cas.1', fn (): bool => false), 'no cache at all');
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider('providerRememberedAnswers')]
     public function testIsServerAliveDoesNotProbeWhileAnAnswerIsRemembered(string $stored, bool $expected): void
     {
