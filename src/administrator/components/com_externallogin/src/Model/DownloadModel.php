@@ -18,6 +18,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Joomla\CMS\Table\Table;
+use Joomla\Component\Externallogin\Administrator\Helper\ExternalloginHelper;
 use Joomla\Database\DatabaseInterface;
 
 // No direct access to this file
@@ -100,7 +101,8 @@ class DownloadModel extends BaseDatabaseModel
         $results = $db->loadRowList();
 
         foreach ($results as $result) {
-            fputcsv($file, $result);
+            // ServerModel::upload() undoes this with ExternalloginHelper::csvValue().
+            fputcsv($file, array_map([ExternalloginHelper::class, 'csvCell'], $result));
         }
 
         fclose($file);

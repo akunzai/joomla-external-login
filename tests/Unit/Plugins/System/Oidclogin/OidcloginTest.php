@@ -289,6 +289,27 @@ class OidcloginTest extends TestCase
         $this->assertFalse(isset($response->groups));
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerCallbackErrors')]
+    public function testErrorCodeForLogKeepsOnlyAShortErrorCode(string $error, string $expected): void
+    {
+        $this->assertSame($expected, Oidclogin::errorCodeForLog($error));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function providerCallbackErrors(): array
+    {
+        return [
+            'no error' => ['', ''],
+            'registered code' => ['login_required', 'login_required'],
+            'free text' => ['<script>alert(1)</script> lots of attacker text', 'unrecognised error code'],
+            'too long' => [str_repeat('a', 65), 'unrecognised error code'],
+            'trailing line break' => ["login_required\n", 'unrecognised error code'],
+            'line break' => ["access_denied\nforged log line", 'unrecognised error code'],
+        ];
+    }
+
     public function testFormatClaimsForLogEncodesClaimsAsJson(): void
     {
         $json = Oidclogin::formatClaimsForLog([

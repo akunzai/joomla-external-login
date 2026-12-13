@@ -52,6 +52,8 @@ Set `username_claim` to `preferred_username` (or another stable claim) if those 
 
 When **username is the email claim** (the default), login requires `email_verified === true` unless the server option **Allow unverified email** is enabled. Explicit `email_verified: false` is always denied. Providers that omit the claim must send `true`, use a non-email `username_claim`, or opt into allow-unverified.
 
+When the username comes from **another claim**, a missing `email_verified` is accepted, and the email is still the value the server's **Email validation** pattern (`regex_email`) is checked against. A provider that lets users set their own email without sending `email_verified: false` therefore lets them pass that pattern with an address they do not own. Use **Email validation** as an access rule only with a provider that verifies email addresses, or restrict access at the provider.
+
 ---
 
 ## CAS email verification

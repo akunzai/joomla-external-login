@@ -144,4 +144,142 @@ class ExternalloginHelperTest extends TestCase
 
         $this->assertSame([7], ExternalloginHelper::getGroups('Public/Registered', ''));
     }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerCsvCells')]
+    public function testCsvCellNeutralisesFormulaInitiatingValues(mixed $value, mixed $expected): void
+    {
+        $this->assertSame($expected, ExternalloginHelper::csvCell($value));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerCsvCells')]
+    public function testCsvValueRestoresWhatCsvCellWrote(mixed $value, mixed $exported): void
+    {
+        $this->assertSame($value, ExternalloginHelper::csvValue($exported));
+    }
+
+    public function testCsvValueLeavesAnOrdinaryLeadingQuoteAlone(): void
+    {
+        $this->assertSame("'quoted", ExternalloginHelper::csvValue("'quoted"));
+    }
+
+    /**
+     * @return array<string, array{mixed, mixed}>
+     */
+    public static function providerCsvCells(): array
+    {
+        return [
+            'formula' => ['=HYPERLINK("https://example.org")', "'=HYPERLINK(\"https://example.org\")"],
+            'plus' => ['+1', "'+1"],
+            'minus' => ['-1', "'-1"],
+            'at' => ['@SUM(A1)', "'@SUM(A1)"],
+            'tab' => ["\t=1", "'\t=1"],
+            'full-width equals' => ['＝1', "'＝1"],
+            'plain text' => ['alice', 'alice'],
+            'email' => ['alice@example.com', 'alice@example.com'],
+            'group ids' => ['2,8', '2,8'],
+            'empty' => ['', ''],
+            'null' => [null, null],
+        ];
+    }
+
+    /**
+     * Binds a cache that holds $stored (false: nothing cached) and returns what gets stored.
+     *
+     * @return \ArrayObject<int, string>
+     */
+    private function bindAliveCache(string|false $stored): \ArrayObject
+    {
+        $writes = new \ArrayObject();
+        $cache = $this->createMock(\Joomla\CMS\Cache\Cache::class);
+        $cache->method('get')->willReturn($stored);
+        $cache->method('store')->willReturnCallback(function ($data) use ($writes) {
+            $writes->append($data);
+
+            return true;
+        });
+        $controller = $this->createMock(\Joomla\CMS\Cache\CacheController::class);
+        $controller->cache = $cache;
+        $factory = $this->createMock(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class);
+        $factory->method('createCacheController')->willReturn($controller);
+
+        $container = new \Joomla\DI\Container();
+        $container->set(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class, fn () => $factory, true);
+        Factory::$container = $container;
+
+        return $writes;
+    }
+
+    public function testIsServerAliveProbesAndRemembersTheAnswer(): void
+    {
+        $writes = $this->bindAliveCache(false);
+
+        $this->assertTrue(ExternalloginHelper::isServerAlive('cas.1', fn (): bool => true));
+        $this->assertFalse(ExternalloginHelper::isServerAlive('cas.1', fn (): bool => false));
+        $this->assertSame(['1', '0'], $writes->getArrayCopy());
+    }
+
+    public function testIsServerAliveStillProbesWhenTheCacheCannotBeUsed(): void
+    {
+        $cache = $this->createMock(\Joomla\CMS\Cache\Cache::class);
+        $cache->method('get')->willReturn(false);
+        $cache->method('store')->willThrowException(new \ValueError('Path must not be empty'));
+        $controller = $this->createMock(\Joomla\CMS\Cache\CacheController::class);
+        $controller->cache = $cache;
+        $factory = $this->createMock(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class);
+        $factory->method('createCacheController')->willReturnOnConsecutiveCalls(
+            $controller,
+            $this->throwException(new \RuntimeException('cache handler unavailable'))
+        );
+        $container = new \Joomla\DI\Container();
+        $container->set(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class, fn () => $factory, true);
+        Factory::$container = $container;
+
+        $this->assertTrue(ExternalloginHelper::isServerAlive('cas.1', fn (): bool => true), 'store() failing');
+        $this->assertFalse(ExternalloginHelper::isServerAlive('cas.1', fn (): bool => false), 'no cache at all');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerRememberedAnswers')]
+    public function testIsServerAliveDoesNotProbeWhileAnAnswerIsRemembered(string $stored, bool $expected): void
+    {
+        $this->bindAliveCache($stored);
+
+        $alive = ExternalloginHelper::isServerAlive('cas.1', function (): bool {
+            $this->fail('The provider must not be probed while an answer is remembered.');
+        });
+
+        $this->assertSame($expected, $alive);
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function providerRememberedAnswers(): array
+    {
+        return ['alive' => ['1', true], 'down' => ['0', false]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerOrigins')]
+    public function testIsSameOriginComparesSchemeHostAndPort(string $url, bool $expected): void
+    {
+        $this->assertSame($expected, ExternalloginHelper::isSameOrigin($url, 'https://example.com/joomla/'));
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function providerOrigins(): array
+    {
+        return [
+            'same site' => ['https://example.com/joomla/index.php?a=b', true],
+            'default port written out' => ['https://example.com:443/', true],
+            'host in another case' => ['https://EXAMPLE.com/', true],
+            'origin that is a prefix of the site' => ['https://example.co?x', false],
+            'site as a subdomain label' => ['https://example.com.evil.example/', false],
+            'site in the user part' => ['https://example.com@evil.example/', false],
+            'backslash before the real host' => ['https://evil.example\\@example.com/', false],
+            'other scheme' => ['http://example.com/', false],
+            'other port' => ['https://example.com:8443/', false],
+            'not a URL' => ['index.php', false],
+        ];
+    }
 }

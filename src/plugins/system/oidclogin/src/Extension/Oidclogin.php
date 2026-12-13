@@ -380,7 +380,12 @@ class Oidclogin extends CMSPlugin
                     $serverID = $server->id;
 
                     if (boolval($params->get('autologin')) && !$app->getUserState('system.oidclogin.autologin.' . $server->id)) {
-                        if (!$this->verifyServerIsAlive($params)) {
+                        $alive = ExternalloginHelper::isServerAlive(
+                            'oidc.' . $server->id . '.' . $params->get('issuer'),
+                            fn (): bool => $this->verifyServerIsAlive($params)
+                        );
+
+                        if (!$alive) {
                             $this->log(
                                 $params,
                                 'log_verify',
@@ -480,6 +485,8 @@ class Oidclogin extends CMSPlugin
         }
 
         if ($error || !$code || $transaction === null) {
+            $error = self::errorCodeForLog($error);
+
             // prompt=none autologin failures surface as error=login_required (or interaction_required).
             if ($error && $app->getUserState('system.oidclogin.autologin.' . $serverID)) {
                 $this->log(
@@ -1478,6 +1485,21 @@ class Oidclogin extends CMSPlugin
         if ($params->get($toggle, 0)) {
             Log::add(new ExternalloginLogEntry($message, $priority, $category));
         }
+    }
+
+    /**
+     * The callback's "error" parameter as it may be written to the logs. Anyone can send a
+     * callback request, so only a short error code is kept (the registered codes are lower-case
+     * words such as login_required) and anything else is replaced, not stored.
+     * Public for unit tests — not an extension API.
+     */
+    public static function errorCodeForLog(string $error): string
+    {
+        if ($error === '' || preg_match('/\\A[A-Za-z0-9_.-]{1,64}\\z/', $error) === 1) {
+            return $error;
+        }
+
+        return 'unrecognised error code';
     }
 
     /**

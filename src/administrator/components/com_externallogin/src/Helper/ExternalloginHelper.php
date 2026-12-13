@@ -16,6 +16,7 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
+use Joomla\CMS\Cache\CacheControllerFactoryInterface;
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\Helpers\Sidebar;
 use Joomla\CMS\Language\Text;
@@ -307,7 +308,9 @@ class ExternalloginHelper
             // Untrusted absolute URLs (e.g. ?redirect=https://evil.example/) must not become
             // open redirects or IdP service/redirect_uri targets. Same bar as the HTTP_REFERER
             // fallback in Site\Model\ServerModel::getItem().
-            if ($fromUntrustedString && !Uri::isInternal($link)) {
+            // Uri::isInternal() alone also accepts an origin that is a string prefix of the site's
+            // (https://example.co for https://example.com/), so the origin is compared as well.
+            if ($fromUntrustedString && !(self::isSameOrigin($link, Uri::root()) && Uri::isInternal($link))) {
                 return Uri::root();
             }
 
@@ -315,5 +318,104 @@ class ExternalloginHelper
         }
 
         return rtrim(Uri::root(), '/') . '/' . ltrim($link, '/');
+    }
+
+    /**
+     * Whether two absolute URLs have the same scheme, host and port.
+     */
+    public static function isSameOrigin(string $url, string $other): bool
+    {
+        $origin = static function (string $url): ?string {
+            $parts = parse_url(str_replace('\\', '/', $url));
+
+            if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+                return null;
+            }
+
+            $scheme = strtolower($parts['scheme']);
+            $port = $parts['port'] ?? ['http' => 80, 'https' => 443][$scheme] ?? null;
+
+            return $scheme . '://' . strtolower($parts['host']) . ':' . $port;
+        };
+
+        $origin1 = $origin($url);
+
+        return $origin1 !== null && $origin1 === $origin($other);
+    }
+
+    /**
+     * Neutralise a value for a CSV export so a spreadsheet does not evaluate it as a formula.
+     *
+     * A cell that starts with one of the formula-initiating characters gets a leading single
+     * quote, which spreadsheets show as text. The exported names, emails and log messages come
+     * from users and identity providers.
+     *
+     * @link https://community.owasp.org/attacks/CSV_Injection
+     */
+    public static function csvCell(mixed $value): mixed
+    {
+        if (is_string($value) && preg_match('/^[=+\-@\t\r\n＝＋－＠]/u', $value) === 1) {
+            return "'" . $value;
+        }
+
+        return $value;
+    }
+
+    /**
+     * Undo csvCell() on a value read back from an export: drop the single quote it put in front
+     * of a formula-initiating character.
+     */
+    public static function csvValue(mixed $value): mixed
+    {
+        if (is_string($value) && preg_match('/^\'[=+\-@\t\r\n＝＋－＠]/u', $value) === 1) {
+            return substr($value, 1);
+        }
+
+        return $value;
+    }
+
+    /**
+     * Whether an identity provider answered the autologin probe, remembered for one minute.
+     *
+     * Autologin probes the provider before it redirects a new guest there. A guest request
+     * without a session cookie is new every time, so without this every such request made a
+     * blocking outbound call, and one per request for as long as the provider was down.
+     *
+     * @param string $key Identifies the server and the address probed
+     * @param callable(): bool $probe The live check, run when no fresh answer is known
+     */
+    public static function isServerAlive(string $key, callable $probe): bool
+    {
+        $id = md5($key);
+
+        // This runs on every guest page view, so a cache that cannot be used (a folder that is
+        // not writable, a cache server that is down) must cost the saving, not the page.
+        try {
+            /** @var CacheControllerFactoryInterface $factory */
+            $factory = Factory::getContainer()->get(CacheControllerFactoryInterface::class);
+            $cache = $factory->createCacheController('output', [
+                'defaultgroup' => 'com_externallogin.alive',
+                'caching' => true,
+                // Minutes. Short, so a provider that went down or came back is noticed soon.
+                'lifetime' => 1,
+            ])->cache;
+            $cached = $cache->get($id);
+        } catch (\Throwable) {
+            return $probe();
+        }
+
+        if ($cached !== false) {
+            return $cached === '1';
+        }
+
+        $alive = $probe();
+
+        try {
+            $cache->store($alive ? '1' : '0', $id);
+        } catch (\Throwable) {
+            // The answer is still good for this request.
+        }
+
+        return $alive;
     }
 }

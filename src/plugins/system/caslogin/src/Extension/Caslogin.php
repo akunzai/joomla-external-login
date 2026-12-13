@@ -213,9 +213,12 @@ class Caslogin extends CMSPlugin
                 $serverID = $server->id;
 
                 if (boolval($params->get('autologin')) && !$app->getUserState('system.caslogin.autologin.' . $server->id)) {
-                    $response = $this->verifyServerIsAlive($params);
+                    $alive = ExternalloginHelper::isServerAlive(
+                        'cas.' . $server->id . '.' . $this->getUrl($params),
+                        fn (): bool => !empty($this->verifyServerIsAlive($params))
+                    );
 
-                    if (empty($response)) {
+                    if (!$alive) {
                         if ($params->get('log_verify', 0)) {
                             Log::add(
                                 new ExternalloginLogEntry(

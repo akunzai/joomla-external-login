@@ -176,6 +176,11 @@ class ServerModel extends AdminModel
             if ($data && count($data) != 4) {
                 continue;
             }
+
+            if (is_array($data)) {
+                // The export puts a quote in front of values a spreadsheet would run as a formula.
+                $data = array_map([ExternalloginHelper::class, 'csvValue'], $data);
+            }
             $userFactory = Factory::getContainer()->get(UserFactoryInterface::class);
             $user = $userFactory->loadUserById(0);
 

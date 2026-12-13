@@ -40,7 +40,7 @@ ADR 0001 recorded "no schema or bridge-plugin change" for the binding table. Thi
 
 **2. Match on `(server_id, sub)` alone and ignore `iss`.** Rejected: `sub` is only unique within its issuer. A changed issuer means a different source of identities and should take an administrator's decision.
 
-**3. Admin import of verified `iss` + `sub` pairs, with no trust on first use.** Deferred. It closes the window entirely but needs per-provider export tooling. Trust on first use opens only when an administrator switches an existing server to subject mode, and the option's description says so.
+**3. Admin import of verified `iss` + `sub` pairs, with no trust on first use.** Deferred. It closes the window entirely but needs per-provider export tooling. Trust on first use opens whenever an account is bound to a subject-mode server with no stored subject: when an administrator switches an existing server to subject mode (the option's description says so), and when one enables or rebinds an account on such a server, one by one, for all users, or through the CSV import. Until that account's next login, whoever presents its username claim is trusted once.
 
 **4. Bind Microsoft Entra accounts by `oid`.** Out of scope. Entra's `sub` is pairwise per application, so re-registering the application changes it; `oid` is stable across applications but is not a standard claim.
 
