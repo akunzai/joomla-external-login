@@ -49,7 +49,7 @@ Run once, by a person. The start command fails until they are done.
 
 ## Ports
 
-Traefik binds host ports `8080` (HTTP) and `8443` (HTTPS) on loopback (`127.0.0.1`), avoiding collisions with host-level services and rootless container engines (such as Podman). This stack is reached by hostname with port 8443. **Only one
+Traefik binds host ports `8080` (HTTP) and `8443` (HTTPS) on loopback (`127.0.0.1`), avoiding collisions with host-level services and rootless container engines (such as Podman). This stack is reached by hostname with port 8443. When another stack holds these ports, set `DEV_HTTPS_PORT`, `DEV_HTTP_PORT`, `DEV_MYSQL_PORT`, and `DEV_DASHBOARD_PORT` in `.devcontainer/.env` before the first start, and export the same `DEV_HTTPS_PORT` for E2E (`.devcontainer/README.md`, "Running next to another stack"). **Only one
 agent runs the environment at a time.** Nothing enforces this: check
 `docker compose -f .devcontainer/compose.yml ps` shows it down before starting.
 

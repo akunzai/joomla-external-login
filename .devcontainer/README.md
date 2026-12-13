@@ -36,7 +36,7 @@ podman compose -f compose.yml -f compose.debug.yml up -d
 
 ## Local TLS
 
-The stack is served at `https://www.dev.localhost:8443` and `https://auth.dev.localhost:8443`.
+The stack is served at `https://www.dev.localhost:8443` and `https://auth.dev.localhost:8443` (the port is `DEV_HTTPS_PORT`, see [Running next to another stack](#running-next-to-another-stack)).
 
 Names under `.localhost` resolve to loopback on macOS, Windows, and current Linux ([RFC 6761](https://datatracker.ietf.org/doc/html/rfc6761#section-6.3)). Nothing is written to `/etc/hosts`, and that step does not need administrator rights. The certificate is the two-label wildcard `*.dev.localhost`. Chrome and Safari reject a one-label `*.localhost` wildcard.
 
@@ -70,12 +70,31 @@ curl --cacert "$(mkcert -CAROOT)/rootCA.pem" 'https://www.dev.localhost:8443'
 
 Containers trust `.secrets/ca.pem` (a copy of `rootCA.pem`). `generate-certs.sh` uses `mkcert` when it is on `PATH`, and `openssl` otherwise. It never runs `mkcert -install`. Delete the pem files in `.secrets` before regenerating; the script keeps an existing set.
 
-curl 7.85 and later resolves any name ending in `.localhost` to loopback and ignores DNS, including the Traefik aliases in `compose.yml`. A socat sidecar shares the Joomla container's network namespace and forwards `127.0.0.1:8443` to Traefik, so Joomla's HTTP client still reaches Keycloak over TLS. `getent` and PHP `gethostbyname` use the aliases directly. Keycloak's `KC_HOSTNAME` is `auth.dev.localhost`, and the imported realm allows redirects back to `www.dev.localhost`.
+curl 7.85 and later resolves any name ending in `.localhost` to loopback and ignores DNS, including the Traefik aliases in `compose.yml`. A socat sidecar shares the Joomla container's network namespace and forwards `127.0.0.1:8443` (`DEV_HTTPS_PORT`) to Traefik, so Joomla's HTTP client still reaches Keycloak over TLS. `getent` and PHP `gethostbyname` use the aliases directly. Keycloak's `KC_HOSTNAME` is `auth.dev.localhost`, and the imported realm allows redirects back to `www.dev.localhost`.
 
 ## URLs
 
 - [Joomla!](https://www.dev.localhost:8443/administrator/)
 - [Keycloak](https://auth.dev.localhost:8443)
+
+## Running next to another stack
+
+Every host port can be changed, so this stack can run while another one holds the defaults. Set them in `.devcontainer/.env` (git-ignored), which both compose and `joomla/install.sh` read:
+
+```sh
+DEV_HTTPS_PORT=18443     # default 8443
+DEV_HTTP_PORT=18080      # default 8080, redirects to HTTPS
+DEV_MYSQL_PORT=13306     # default 3306
+DEV_DASHBOARD_PORT=19090 # default 9090, Traefik dashboard
+```
+
+`DEV_HTTPS_PORT` is part of every URL the browser, Joomla, and Keycloak exchange, so it is the same inside the containers as on the host: Traefik listens on it, the socat sidecar forwards it, the realm import fills it into the client's redirect URIs, and `install.sh` writes it into the CAS and OIDC server settings. Choose it before the first start:
+
+- Keycloak imports the realm only once. To change the port of an existing stack, remove the `keycloak_data` volume, or edit the redirect URIs of the `joomla-oidc` client in the Keycloak admin console.
+- `install.sh` adds the server definitions only once. Edit the servers in Joomla, or reinstall into a fresh `joomla_data` and `mysql_data`.
+- For E2E, export the same `DEV_HTTPS_PORT` in the shell that runs `bun run --bun test`.
+
+Traefik reads only the containers of its own compose project, so two stacks on one engine do not load each other's routers.
 
 ## Credentials
 

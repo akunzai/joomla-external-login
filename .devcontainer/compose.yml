@@ -46,8 +46,8 @@ services:
     depends_on:
       - joomla
     command:
-      - TCP-LISTEN:8443,bind=127.0.0.1,fork,reuseaddr
-      - TCP:traefik:8443
+      - TCP-LISTEN:${DEV_HTTPS_PORT:-8443},bind=127.0.0.1,fork,reuseaddr
+      - TCP:traefik:${DEV_HTTPS_PORT:-8443}
 
   keycloak:
     build: ./keycloak
@@ -76,6 +76,9 @@ services:
       KC_PROXY_HEADERS: xforwarded
       # https://www.keycloak.org/server/all-config
       KC_HOSTNAME: auth.dev.localhost
+      # Read by the ${DEV_HTTPS_PORT} placeholders of the imported realm (redirect URIs).
+      # https://www.keycloak.org/server/importExport
+      DEV_HTTPS_PORT: ${DEV_HTTPS_PORT:-8443}
       SSL_CERT_FILE: /run/secrets/ca.pem
     secrets:
       - ca.pem
@@ -84,9 +87,9 @@ services:
       - traefik
     labels:
       - traefik.enable=true
-      - traefik.http.routers.openmage.entrypoints=websecure
-      - traefik.http.routers.openmage.rule=Host(`auth.dev.localhost`)
-      - traefik.http.services.openmage.loadbalancer.server.port=8080
+      - traefik.http.routers.keycloak.entrypoints=websecure
+      - traefik.http.routers.keycloak.rule=Host(`auth.dev.localhost`)
+      - traefik.http.services.keycloak.loadbalancer.server.port=8080
 
   mysql:
     # https://hub.docker.com/_/mysql — pin major.minor for reproducible CI pulls / cache hits
@@ -99,7 +102,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-secret}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-joomla}
     ports:
-      - 127.0.0.1:3306:3306
+      - 127.0.0.1:${DEV_MYSQL_PORT:-3306}:3306
 
   traefik:
     # https://hub.docker.com/_/traefik — pin v3 line (same idea as mysql)
@@ -119,15 +122,22 @@ services:
       - --entrypoints.web.address=:80
       - --entrypoints.web.http.redirections.entryPoint.to=websecure
       - --entrypoints.web.http.redirections.entryPoint.scheme=https
-      - --entrypoints.websecure.address=:8443
+      - --entrypoints.websecure.address=:${DEV_HTTPS_PORT:-8443}
       - --entrypoints.websecure.http.tls=true
       - --providers.docker=true
       - --providers.docker.exposedByDefault=false
+      # The Docker provider sees every container on the engine. Keep to this compose project,
+      # or another stack's routers of the same name collide with ours (and vice versa).
+      # https://doc.traefik.io/traefik/providers/docker/#constraints
+      - --providers.docker.constraints=Label(`com.docker.compose.project`,`${COMPOSE_PROJECT_NAME}`)
       - --providers.file.directory=/etc/traefik/dynamic/
     ports:
-      - 127.0.0.1:8080:80
-      - 127.0.0.1:8443:8443
-      - 127.0.0.1:9090:8080
+      # The HTTPS port is the same inside and outside: it is part of every URL that the
+      # browser, Joomla, and Keycloak exchange. Override it in .devcontainer/.env to run
+      # next to another stack (see README.md).
+      - 127.0.0.1:${DEV_HTTP_PORT:-8080}:80
+      - 127.0.0.1:${DEV_HTTPS_PORT:-8443}:${DEV_HTTPS_PORT:-8443}
+      - 127.0.0.1:${DEV_DASHBOARD_PORT:-9090}:8080
     secrets:
       - cert.pem
       - key.pem
