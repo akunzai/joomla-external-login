@@ -132,22 +132,57 @@ class OidcloginTest extends TestCase
         $this->assertSame('bob@example.com', $response->email);
     }
 
-    public function testSanitizesUsernameAndEmailButNotFullname(): void
+    /**
+     * Joomla rejects <, >, ", ', %, ;, (, ), &, \ in a username. In username mode the username
+     * claim chooses the account, so removing those characters would let "ad;min" log in as
+     * "admin": the login is denied instead.
+     */
+    public function testUsernameWithCharactersJoomlaRejectsIsDeniedInUsernameMode(): void
     {
-        // username_claim/email_claim strip <, >, ", ', %, ;, (, ), &, \ from
-        // the resolved value; name_claim does not go through that filter.
+        $claims = ['preferred_username' => 'ad;min'] + self::BASE_CLAIMS;
+
+        $plugin = $this->createPlugin($claims, self::BASE_PARAMS);
+        $response = new ExternalAuthenticationResponse();
+
+        $event = $this->dispatch($plugin, $response);
+
+        $this->assertSame(Authentication::STATUS_DENIED, $response->status);
+        $this->assertContains(true, $event->getArgument('result', []));
+        $this->assertNotSame('', (string) $response->error_message);
+    }
+
+    /**
+     * In subject mode the verified issuer + subject choose the account and the username claim
+     * only names it, so the characters are still removed.
+     */
+    public function testSanitizesUsernameInSubjectMode(): void
+    {
+        $claims = ['iss' => 'https://idp.example', 'preferred_username' => "a'b\"c&d"] + self::BASE_CLAIMS;
+
+        $plugin = $this->createPlugin($claims, ['binding_mode' => 'subject'] + self::BASE_PARAMS);
+        $response = new ExternalAuthenticationResponse();
+
+        $this->dispatch($plugin, $response);
+
+        $this->assertSame(Authentication::STATUS_SUCCESS, $response->status);
+        $this->assertSame('abcd', $response->username);
+    }
+
+    public function testSanitizesEmailButNotFullname(): void
+    {
+        // email_claim strips <, >, ", ', %, ;, (, ), &, \ from the resolved value; name_claim
+        // does not go through that filter.
         $claims = [
-            'preferred_username' => "a'b\"c&d",
             'email' => "a'b\"c&d",
             'name' => "a'b\"c&d",
-        ];
+        ] + self::BASE_CLAIMS;
 
         $plugin = $this->createPlugin($claims, self::BASE_PARAMS);
         $response = new ExternalAuthenticationResponse();
 
         $this->dispatch($plugin, $response);
 
-        $this->assertSame('abcd', $response->username);
+        $this->assertSame('alice', $response->username);
         $this->assertSame('abcd', $response->email);
         $this->assertSame('a\'b"c&d', $response->fullname);
     }

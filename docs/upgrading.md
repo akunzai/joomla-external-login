@@ -18,6 +18,13 @@ An account that is bound to a server and has its Joomla login disabled (no Jooml
 - The same holds for every other login that does not come through the server, such as a **Joomla API token**. Enable Joomla login for an account that needs one (**External Login → Users → Enable Joomla**).
 - A visitor who relied on remember-me is sent through the identity provider again. Accounts with Joomla login enabled are unchanged.
 
+## 5.3.1 (usernames with characters Joomla rejects)
+
+Joomla does not accept `<`, `>`, `"`, `'`, `%`, `;`, `(`, `)`, `&` or `\` in a username. CAS and OIDC logins used to remove those characters from the username the identity provider sent, so two different identities (`ad;min` and `admin`) could reach the same Joomla account.
+
+- **CAS servers, and OIDC servers in username mode**, now deny a login whose username contains one of these characters. The visitor sees the reason; with the **User login** log option on it is also written to the External Login logs.
+- **Affected users** are those whose username at the identity provider contains such a character, for example an email address with an apostrophe used as the username. They can no longer log in after the upgrade. Point the server's username at a value without these characters (CAS **Username xpath**, OIDC **Username claim**), or switch an OIDC server to [subject mode](server-binding.md#which-account-a-login-reaches), where the characters are still removed because the username no longer chooses the account.
+
 ## 5.3 (OIDC subject binding)
 
 OIDC servers can bind accounts to the provider's verified issuer and subject (`iss` + `sub`) instead of the username claim, so a changed username or email at the provider no longer moves a person into another account. See [server binding](server-binding.md#which-account-a-login-reaches).

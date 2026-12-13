@@ -219,14 +219,43 @@ class CasloginTest extends TestCase
         $this->assertContains(true, $event->getArgument('result', []));
     }
 
-    public function testSanitizesUsernameAndEmailButNotFullname(): void
+    /**
+     * Joomla rejects <, >, ", ', %, ;, (, ), &, \ in a username. The CAS username chooses the
+     * account, so removing those characters would let "ad;min" log in as "admin": the login is
+     * denied instead.
+     */
+    public function testUsernameWithCharactersJoomlaRejectsIsDenied(): void
     {
-        // username_xpath/email_xpath strip <, >, ", ', %, ;, (, ), &, \ from
-        // the extracted value; name_xpath does not go through that filter.
         $xml = <<<'XML'
             <cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">
                 <cas:authenticationSuccess>
-                    <cas:user>a'b"c&amp;d</cas:user>
+                    <cas:user>ad;min</cas:user>
+                    <cas:attributes>
+                        <cas:email>alice@example.com</cas:email>
+                        <cas:display_name>Alice Example</cas:display_name>
+                    </cas:attributes>
+                </cas:authenticationSuccess>
+            </cas:serviceResponse>
+            XML;
+
+        $plugin = $this->createPlugin($xml, self::BASE_PARAMS);
+        $response = new ExternalAuthenticationResponse();
+
+        $event = $this->dispatch($plugin, $response);
+
+        $this->assertSame(Authentication::STATUS_DENIED, $response->status);
+        $this->assertContains(true, $event->getArgument('result', []));
+        $this->assertNotSame('', (string) $response->error_message);
+    }
+
+    public function testSanitizesEmailButNotFullname(): void
+    {
+        // email_xpath strips <, >, ", ', %, ;, (, ), &, \ from the extracted value; name_xpath
+        // does not go through that filter.
+        $xml = <<<'XML'
+            <cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">
+                <cas:authenticationSuccess>
+                    <cas:user>alice</cas:user>
                     <cas:attributes>
                         <cas:email>a'b"c&amp;d</cas:email>
                         <cas:display_name>a'b"c&amp;d</cas:display_name>
@@ -240,7 +269,7 @@ class CasloginTest extends TestCase
 
         $this->dispatch($plugin, $response);
 
-        $this->assertSame('abcd', $response->username);
+        $this->assertSame('alice', $response->username);
         $this->assertSame('abcd', $response->email);
         $this->assertSame('a\'b"c&d', $response->fullname);
     }
