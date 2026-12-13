@@ -94,6 +94,8 @@ DEV_DASHBOARD_PORT=19090 # default 9090, Traefik dashboard
 - `install.sh` adds the server definitions only once. Edit the servers in Joomla, or reinstall into a fresh `joomla_data` and `mysql_data`.
 - For E2E, export the same `DEV_HTTPS_PORT` in the shell that runs `bun run --bun test`.
 
+Traefik reads only the containers of its own compose project, so two stacks on one engine do not load each other's routers.
+
 ## Credentials
 
 ### Joomla! admin

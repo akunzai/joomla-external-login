@@ -87,9 +87,9 @@ services:
       - traefik
     labels:
       - traefik.enable=true
-      - traefik.http.routers.openmage.entrypoints=websecure
-      - traefik.http.routers.openmage.rule=Host(`auth.dev.localhost`)
-      - traefik.http.services.openmage.loadbalancer.server.port=8080
+      - traefik.http.routers.keycloak.entrypoints=websecure
+      - traefik.http.routers.keycloak.rule=Host(`auth.dev.localhost`)
+      - traefik.http.services.keycloak.loadbalancer.server.port=8080
 
   mysql:
     # https://hub.docker.com/_/mysql — pin major.minor for reproducible CI pulls / cache hits
@@ -126,6 +126,10 @@ services:
       - --entrypoints.websecure.http.tls=true
       - --providers.docker=true
       - --providers.docker.exposedByDefault=false
+      # The Docker provider sees every container on the engine. Keep to this compose project,
+      # or another stack's routers of the same name collide with ours (and vice versa).
+      # https://doc.traefik.io/traefik/providers/docker/#constraints
+      - --providers.docker.constraints=Label(`com.docker.compose.project`,`${COMPOSE_PROJECT_NAME}`)
       - --providers.file.directory=/etc/traefik/dynamic/
     ports:
       # The HTTPS port is the same inside and outside: it is part of every URL that the
