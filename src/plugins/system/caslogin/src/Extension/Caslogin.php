@@ -284,7 +284,10 @@ class Caslogin extends CMSPlugin
         /** @var ServerTable|bool */
         $server = $mvcFactory->createTable('Server', 'Administrator');
 
-        if (!$server || !$server->load($serverID) || $server->plugin != 'system.caslogin') {
+        // A server that is not published accepts no logins: unpublishing is how an administrator
+        // cuts off a retired or compromised IdP, and the server ID here comes from the request
+        // (administrator) or from session state set while the server was still published (site).
+        if (!$server || !$server->load($serverID) || $server->plugin != 'system.caslogin' || (int) $server->published !== 1) {
             return;
         }
 
