@@ -9,6 +9,7 @@ OIDC servers can bind accounts to the provider's verified issuer and subject (`i
 - **Existing OIDC servers stay in username mode**: the upgrade sets their new **Account binding** option to *Username claim (legacy)*, and they behave as in 5.2.1.
 - **New OIDC servers default to subject mode.**
 - **Switching an existing server to subject mode** is a trust-on-first-use step: each account already bound to it records its `iss` + `sub` on its next successful login. Until then, whoever presents that account's username claim is trusted once.
+- **Enabling or rebinding an account** on a subject-mode server opens the same one-time window for that account ([details](server-binding.md#how-to-rebind-a-user-admin-ui)).
 - Denied subject-mode logins are always written to the External Login logs.
 
 ## 5.2.1 (OIDC hardening)

@@ -35,6 +35,8 @@ That runs `UserModel::enableExternallogin()`:
 
 Rebinding to the **same** server is how to recover an OIDC account whose issuer changed: it clears the stored pair, and the next login records the new one.
 
+On a subject-mode server that next login is a trust-on-first-use step: until the account logs in, whoever presents its username claim at the identity provider is trusted once and becomes the account's recorded subject. The same holds for an account that is newly enabled for such a server, through this toolbar action, **Enable Global**, or the CSV import. Rebind or enable an account only when its owner is about to log in, and only on a provider that does not let users choose that claim.
+
 You do **not** need to Disable first. Using **Enable External Login** again with a different server overwrites the binding.
 
 ### Tips
