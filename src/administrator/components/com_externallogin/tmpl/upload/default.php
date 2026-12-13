@@ -24,7 +24,7 @@ $fieldSets = $this->form->getFieldsets();
 <form action="<?php echo Route::_('index.php?option=com_externallogin&task=server.upload'); ?>" method="post" name="adminForm" id="upload-form" enctype="multipart/form-data">
 	<?php foreach ($fieldSets as $name => $fieldSet) : ?>
         <fieldset class="panelform">
-            <legend><?php echo sprintf(Text::_($fieldSet->label), $this->item->title); ?></legend>
+            <legend><?php echo sprintf(Text::_($fieldSet->label), $this->escape($this->item->title)); ?></legend>
 
 			<?php if (isset($fieldSet->description) && $desc = trim(Text::_($fieldSet->description))) : ?>
 				<p class="tip"><?php echo $desc; ?></p>
