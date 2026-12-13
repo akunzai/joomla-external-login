@@ -316,4 +316,22 @@ class ExternalloginHelper
 
         return rtrim(Uri::root(), '/') . '/' . ltrim($link, '/');
     }
+
+    /**
+     * Neutralise a value for a CSV export so a spreadsheet does not evaluate it as a formula.
+     *
+     * A cell that starts with one of the formula-initiating characters gets a leading single
+     * quote, which spreadsheets show as text. The exported names, emails and log messages come
+     * from users and identity providers.
+     *
+     * @link https://community.owasp.org/attacks/CSV_Injection
+     */
+    public static function csvCell(mixed $value): mixed
+    {
+        if (is_string($value) && preg_match('/^[=+\-@\t\r\n＝＋－＠]/u', $value) === 1) {
+            return "'" . $value;
+        }
+
+        return $value;
+    }
 }

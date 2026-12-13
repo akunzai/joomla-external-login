@@ -16,6 +16,7 @@ use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Model\ListModel;
+use Joomla\Component\Externallogin\Administrator\Helper\ExternalloginHelper;
 use Joomla\Database\DatabaseInterface;
 
 // No direct access to this file
@@ -169,7 +170,7 @@ class LogsModel extends ListModel
             [$time, $microtime] = array_pad(explode('.', $result['date'], 2), 2, '');
             $fraction = trim('.' . $microtime, '0');
             $result['date'] = date('Y-m-d H:i:s', (int) $time) . ($fraction === '.' ? '' : $fraction);
-            fputcsv($file, $result);
+            fputcsv($file, array_map([ExternalloginHelper::class, 'csvCell'], $result));
         }
 
         fclose($file);

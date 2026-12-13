@@ -144,4 +144,30 @@ class ExternalloginHelperTest extends TestCase
 
         $this->assertSame([7], ExternalloginHelper::getGroups('Public/Registered', ''));
     }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerCsvCells')]
+    public function testCsvCellNeutralisesFormulaInitiatingValues(mixed $value, mixed $expected): void
+    {
+        $this->assertSame($expected, ExternalloginHelper::csvCell($value));
+    }
+
+    /**
+     * @return array<string, array{mixed, mixed}>
+     */
+    public static function providerCsvCells(): array
+    {
+        return [
+            'formula' => ['=HYPERLINK("https://example.org")', "'=HYPERLINK(\"https://example.org\")"],
+            'plus' => ['+1', "'+1"],
+            'minus' => ['-1', "'-1"],
+            'at' => ['@SUM(A1)', "'@SUM(A1)"],
+            'tab' => ["\t=1", "'\t=1"],
+            'full-width equals' => ['＝1', "'＝1"],
+            'plain text' => ['alice', 'alice'],
+            'email' => ['alice@example.com', 'alice@example.com'],
+            'group ids' => ['2,8', '2,8'],
+            'empty' => ['', ''],
+            'null' => [null, null],
+        ];
+    }
 }
