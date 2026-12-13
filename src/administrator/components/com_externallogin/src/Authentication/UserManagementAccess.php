@@ -68,10 +68,14 @@ final class UserManagementAccess
 
     /**
      * Bind, unbind, or switch the Joomla login of existing accounts.
+     *
+     * core.manage is part of it: Joomla's default root rules give core.edit (and core.create)
+     * to the Manager group, which com_users keeps out with core.manage alone.
      */
     public function canEditAccounts(): bool
     {
-        return ($this->actorAuthorise)('core.edit', 'com_users');
+        return ($this->actorAuthorise)('core.manage', 'com_users')
+            && ($this->actorAuthorise)('core.edit', 'com_users');
     }
 
     /**

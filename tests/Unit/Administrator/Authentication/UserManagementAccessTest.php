@@ -37,16 +37,26 @@ class UserManagementAccessTest extends TestCase
         $this->assertFalse($access->canConfigureServers());
     }
 
-    public function testImportNeedsBothCreateAndEditInComUsers(): void
+    public function testDefaultManagerRightsInComUsersAreNotEnough(): void
     {
-        $this->assertFalse($this->access(['core.create@com_users'])->canImportAccounts());
-        $this->assertFalse($this->access(['core.edit@com_users'])->canImportAccounts());
-        $this->assertTrue($this->access(['core.create@com_users', 'core.edit@com_users'])->canImportAccounts());
+        // Joomla's default root rules give the Manager group core.create and core.edit, which
+        // com_users inherits; only the missing core.manage keeps Managers out of com_users.
+        $access = $this->access(['core.manage@com_externallogin', 'core.create@com_users', 'core.edit@com_users']);
+
+        $this->assertFalse($access->canEditAccounts());
+        $this->assertFalse($access->canImportAccounts());
+    }
+
+    public function testImportNeedsManageCreateAndEditInComUsers(): void
+    {
+        $this->assertFalse($this->access(['core.manage@com_users', 'core.create@com_users'])->canImportAccounts());
+        $this->assertFalse($this->access(['core.manage@com_users', 'core.edit@com_users'])->canImportAccounts());
+        $this->assertTrue($this->access(['core.manage@com_users', 'core.create@com_users', 'core.edit@com_users'])->canImportAccounts());
     }
 
     public function testEditingAccountsDoesNotAllowConfiguringServers(): void
     {
-        $access = $this->access(['core.edit@com_users']);
+        $access = $this->access(['core.manage@com_users', 'core.edit@com_users']);
 
         $this->assertTrue($access->canEditAccounts());
         $this->assertFalse($access->canConfigureServers());
@@ -56,7 +66,7 @@ class UserManagementAccessTest extends TestCase
     public static function actors(): array
     {
         return [
-            'Administrator' => [['core.edit@com_users', 'core.admin@com_users'], false],
+            'Administrator' => [['core.manage@com_users', 'core.edit@com_users', 'core.admin@com_users'], false],
             'Super User' => [['core.admin@root.1'], true],
         ];
     }
@@ -81,7 +91,7 @@ class UserManagementAccessTest extends TestCase
 
     public function testFilterDropsSuperUserAccountsForOthersAndKeepsKeys(): void
     {
-        $this->assertSame([0 => 42, 2 => 43], $this->access(['core.edit@com_users'])->filterChangeableAccounts([42, self::SUPER_USER_ID, 43]));
+        $this->assertSame([0 => 42, 2 => 43], $this->access(['core.manage@com_users', 'core.edit@com_users'])->filterChangeableAccounts([42, self::SUPER_USER_ID, 43]));
         $this->assertSame([42, self::SUPER_USER_ID], $this->access(['core.admin@root.1'])->filterChangeableAccounts([42, self::SUPER_USER_ID]));
     }
 }
