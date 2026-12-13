@@ -235,9 +235,8 @@ class ExternalloginTest extends TestCase
      * Unpublishing a server is how an administrator cuts off a retired or compromised IdP. A
      * login that a protocol plugin still verified against such a server must be denied here,
      * even for a user that is bound to it.
-     *
-     * @dataProvider providerNotPublishedStates
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerNotPublishedStates')]
     public function testLoginThroughAServerThatIsNotPublishedIsDenied(object $server): void
     {
         $server->id = 1;
