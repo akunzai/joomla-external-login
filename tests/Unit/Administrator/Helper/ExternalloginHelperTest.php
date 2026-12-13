@@ -226,4 +226,29 @@ class ExternalloginHelperTest extends TestCase
     {
         return ['alive' => ['1', true], 'down' => ['0', false]];
     }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerOrigins')]
+    public function testIsSameOriginComparesSchemeHostAndPort(string $url, bool $expected): void
+    {
+        $this->assertSame($expected, ExternalloginHelper::isSameOrigin($url, 'https://example.com/joomla/'));
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function providerOrigins(): array
+    {
+        return [
+            'same site' => ['https://example.com/joomla/index.php?a=b', true],
+            'default port written out' => ['https://example.com:443/', true],
+            'host in another case' => ['https://EXAMPLE.com/', true],
+            'origin that is a prefix of the site' => ['https://example.co?x', false],
+            'site as a subdomain label' => ['https://example.com.evil.example/', false],
+            'site in the user part' => ['https://example.com@evil.example/', false],
+            'backslash before the real host' => ['https://evil.example\\@example.com/', false],
+            'other scheme' => ['http://example.com/', false],
+            'other port' => ['https://example.com:8443/', false],
+            'not a URL' => ['index.php', false],
+        ];
+    }
 }

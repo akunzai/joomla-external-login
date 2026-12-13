@@ -308,7 +308,9 @@ class ExternalloginHelper
             // Untrusted absolute URLs (e.g. ?redirect=https://evil.example/) must not become
             // open redirects or IdP service/redirect_uri targets. Same bar as the HTTP_REFERER
             // fallback in Site\Model\ServerModel::getItem().
-            if ($fromUntrustedString && !Uri::isInternal($link)) {
+            // Uri::isInternal() alone also accepts an origin that is a string prefix of the site's
+            // (https://example.co for https://example.com/), so the origin is compared as well.
+            if ($fromUntrustedString && !(self::isSameOrigin($link, Uri::root()) && Uri::isInternal($link))) {
                 return Uri::root();
             }
 
@@ -316,6 +318,29 @@ class ExternalloginHelper
         }
 
         return rtrim(Uri::root(), '/') . '/' . ltrim($link, '/');
+    }
+
+    /**
+     * Whether two absolute URLs have the same scheme, host and port.
+     */
+    public static function isSameOrigin(string $url, string $other): bool
+    {
+        $origin = static function (string $url): ?string {
+            $parts = parse_url(str_replace('\\', '/', $url));
+
+            if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+                return null;
+            }
+
+            $scheme = strtolower($parts['scheme']);
+            $port = $parts['port'] ?? ['http' => 80, 'https' => 443][$scheme] ?? null;
+
+            return $scheme . '://' . strtolower($parts['host']) . ':' . $port;
+        };
+
+        $origin1 = $origin($url);
+
+        return $origin1 !== null && $origin1 === $origin($other);
     }
 
     /**
