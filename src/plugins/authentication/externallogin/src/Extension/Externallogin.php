@@ -126,7 +126,12 @@ class Externallogin extends CMSPlugin
             $isUserNotFound = $userId === 0;
             $isUserBlocked = $this->isUserBlocked($params, $response->username, $response->email);
 
-            if ($isUserBlocked) {
+            if ((int) ($response->server->published ?? 0) !== 1) {
+                // The protocol plugins already refuse a callback for a server that is not
+                // published; this is the last gate before an account is created, updated or
+                // logged in, so it fails closed.
+                $this->userLoginFail($response, null, Authentication::STATUS_DENIED);
+            } elseif ($isUserBlocked) {
                 if (boolval($params->get('log_blocked', 0))) {
                     Log::add(
                         new ExternalloginLogEntry(

@@ -149,7 +149,7 @@ class ExternalloginTest extends TestCase
 
     public function testBlockedUserStatusPropagatesToTheTrueEventSubject(): void
     {
-        $server = (object) ['id' => 1, 'params' => new Registry([
+        $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
             'regex_user' => '(?!)',
             'regex_email' => '(?!)',
         ])];
@@ -186,7 +186,7 @@ class ExternalloginTest extends TestCase
      */
     public function testDeniedLoginStopsPropagationBeforeTheCoreJoomlaPluginCanOverwriteIt(): void
     {
-        $server = (object) ['id' => 1, 'params' => new Registry([
+        $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
             'regex_user' => '.*',
             'regex_email' => '.*',
             'autoregister' => 0,
@@ -231,9 +231,53 @@ class ExternalloginTest extends TestCase
         $this->assertNotSame('Empty password not allowed.', $event->getAuthenticationResponse()->error_message);
     }
 
+    /**
+     * Unpublishing a server is how an administrator cuts off a retired or compromised IdP. A
+     * login that a protocol plugin still verified against such a server must be denied here,
+     * even for a user that is bound to it.
+     *
+     * @dataProvider providerNotPublishedStates
+     */
+    public function testLoginThroughAServerThatIsNotPublishedIsDenied(object $server): void
+    {
+        $server->id = 1;
+        $server->params = new Registry([
+            'regex_user' => '.*',
+            'regex_email' => '.*',
+            'autoregister' => 1,
+            'autoupdate' => 0,
+        ]);
+        $this->bindDispatcherWithProtocolPlugin($server, 'bob', 'bob@example.com');
+
+        $database = $this->createMock(DatabaseInterface::class);
+        $database->method('getQuery')->willReturn($this->createMockQuery());
+        $database->method('createQuery')->willReturn($this->createMockQuery());
+        // An existing user (id 42) bound to this very server (id 1).
+        $database->method('loadResult')->willReturnOnConsecutiveCalls(42, 1);
+        $this->bindDatabase($database);
+
+        $plugin = $this->createPlugin();
+        $event = $this->dispatch($plugin);
+
+        $this->assertSame(Authentication::STATUS_DENIED, $event->getAuthenticationResponse()->status);
+        $this->assertTrue($event->isStopped());
+    }
+
+    /**
+     * @return array<string, array{object}>
+     */
+    public static function providerNotPublishedStates(): array
+    {
+        return [
+            'unpublished' => [(object) ['published' => 0]],
+            'trashed' => [(object) ['published' => -2]],
+            'state missing' => [(object) []],
+        ];
+    }
+
     public function testSuccessfulExistingUserLoginDoesNotAddDynamicPropertiesToTheSubject(): void
     {
-        $server = (object) ['id' => 1, 'params' => new Registry([
+        $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
             'regex_user' => '.*',
             'regex_email' => '.*',
             'autoupdate' => 0,
@@ -273,7 +317,7 @@ class ExternalloginTest extends TestCase
      */
     public function testExistingUserLinkedToDifferentServerIsDeniedWithAutoupdateOn(): void
     {
-        $server = (object) ['id' => 1, 'params' => new Registry([
+        $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
             'regex_user' => '.*',
             'regex_email' => '.*',
             'autoupdate' => 1, // must not matter: the binding check runs before autoupdate
@@ -295,7 +339,7 @@ class ExternalloginTest extends TestCase
 
     public function testExistingUserLinkedToDifferentServerIsDeniedWithAutoupdateOff(): void
     {
-        $server = (object) ['id' => 1, 'params' => new Registry([
+        $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
             'regex_user' => '.*',
             'regex_email' => '.*',
             'autoupdate' => 0,
@@ -322,7 +366,7 @@ class ExternalloginTest extends TestCase
      */
     public function testExistingUserWithNoServerBindingAtAllIsDenied(): void
     {
-        $server = (object) ['id' => 1, 'params' => new Registry([
+        $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
             'regex_user' => '.*',
             'regex_email' => '.*',
             'autoupdate' => 1,
@@ -344,7 +388,7 @@ class ExternalloginTest extends TestCase
 
     public function testAutoupdateWithGroupsRunsExactlyOnce(): void
     {
-        $server = (object) ['id' => 1, 'params' => new Registry([
+        $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
             'regex_user' => '.*',
             'regex_email' => '.*',
             'autoupdate' => 1,

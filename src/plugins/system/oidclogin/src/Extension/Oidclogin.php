@@ -460,7 +460,9 @@ class Oidclogin extends CMSPlugin
         /** @var ServerTable|bool $server */
         $server = $mvcFactory->createTable('Server', 'Administrator');
 
-        if (!$server || !$server->load($serverID) || $server->plugin != 'system.oidclogin') {
+        // A server that is not published accepts no logins, even for a callback whose login
+        // started while it was still published (see Caslogin::onAfterInitialise).
+        if (!$server || !$server->load($serverID) || $server->plugin != 'system.oidclogin' || (int) $server->published !== 1) {
             return;
         }
 
