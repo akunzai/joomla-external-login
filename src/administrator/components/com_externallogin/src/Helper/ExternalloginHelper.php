@@ -16,6 +16,7 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
+use Joomla\CMS\Cache\CacheControllerFactoryInterface;
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\Helpers\Sidebar;
 use Joomla\CMS\Language\Text;
@@ -333,5 +334,38 @@ class ExternalloginHelper
         }
 
         return $value;
+    }
+
+    /**
+     * Whether an identity provider answered the autologin probe, remembered for one minute.
+     *
+     * Autologin probes the provider before it redirects a new guest there. A guest request
+     * without a session cookie is new every time, so without this every such request made a
+     * blocking outbound call, and one per request for as long as the provider was down.
+     *
+     * @param string $key Identifies the server and the address probed
+     * @param callable(): bool $probe The live check, run when no fresh answer is known
+     */
+    public static function isServerAlive(string $key, callable $probe): bool
+    {
+        /** @var CacheControllerFactoryInterface $factory */
+        $factory = Factory::getContainer()->get(CacheControllerFactoryInterface::class);
+        $cache = $factory->createCacheController('output', [
+            'defaultgroup' => 'com_externallogin.alive',
+            'caching' => true,
+            // Minutes. Short, so a provider that went down or came back is noticed soon.
+            'lifetime' => 1,
+        ])->cache;
+        $id = md5($key);
+        $cached = $cache->get($id);
+
+        if ($cached !== false) {
+            return $cached === '1';
+        }
+
+        $alive = $probe();
+        $cache->store($alive ? '1' : '0', $id);
+
+        return $alive;
     }
 }

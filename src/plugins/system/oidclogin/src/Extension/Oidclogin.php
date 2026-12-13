@@ -380,7 +380,12 @@ class Oidclogin extends CMSPlugin
                     $serverID = $server->id;
 
                     if (boolval($params->get('autologin')) && !$app->getUserState('system.oidclogin.autologin.' . $server->id)) {
-                        if (!$this->verifyServerIsAlive($params)) {
+                        $alive = ExternalloginHelper::isServerAlive(
+                            'oidc.' . $server->id . '.' . $params->get('issuer'),
+                            fn (): bool => $this->verifyServerIsAlive($params)
+                        );
+
+                        if (!$alive) {
                             $this->log(
                                 $params,
                                 'log_verify',

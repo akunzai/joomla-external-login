@@ -170,4 +170,60 @@ class ExternalloginHelperTest extends TestCase
             'null' => [null, null],
         ];
     }
+
+    /**
+     * Binds a cache that holds $stored (false: nothing cached) and returns what gets stored.
+     *
+     * @return \ArrayObject<int, string>
+     */
+    private function bindAliveCache(string|false $stored): \ArrayObject
+    {
+        $writes = new \ArrayObject();
+        $cache = $this->createMock(\Joomla\CMS\Cache\Cache::class);
+        $cache->method('get')->willReturn($stored);
+        $cache->method('store')->willReturnCallback(function ($data) use ($writes) {
+            $writes->append($data);
+
+            return true;
+        });
+        $controller = $this->createMock(\Joomla\CMS\Cache\CacheController::class);
+        $controller->cache = $cache;
+        $factory = $this->createMock(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class);
+        $factory->method('createCacheController')->willReturn($controller);
+
+        $container = new \Joomla\DI\Container();
+        $container->set(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class, fn () => $factory, true);
+        Factory::$container = $container;
+
+        return $writes;
+    }
+
+    public function testIsServerAliveProbesAndRemembersTheAnswer(): void
+    {
+        $writes = $this->bindAliveCache(false);
+
+        $this->assertTrue(ExternalloginHelper::isServerAlive('cas.1', fn (): bool => true));
+        $this->assertFalse(ExternalloginHelper::isServerAlive('cas.1', fn (): bool => false));
+        $this->assertSame(['1', '0'], $writes->getArrayCopy());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerRememberedAnswers')]
+    public function testIsServerAliveDoesNotProbeWhileAnAnswerIsRemembered(string $stored, bool $expected): void
+    {
+        $this->bindAliveCache($stored);
+
+        $alive = ExternalloginHelper::isServerAlive('cas.1', function (): bool {
+            $this->fail('The provider must not be probed while an answer is remembered.');
+        });
+
+        $this->assertSame($expected, $alive);
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     */
+    public static function providerRememberedAnswers(): array
+    {
+        return ['alive' => ['1', true], 'down' => ['0', false]];
+    }
 }
