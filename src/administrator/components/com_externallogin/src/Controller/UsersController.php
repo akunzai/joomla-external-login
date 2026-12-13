@@ -13,12 +13,14 @@
 namespace Joomla\Component\Externallogin\Administrator\Controller;
 
 use Exception;
+use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\MVC\Model\BaseDatabaseModel;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
+use Joomla\Component\Externallogin\Administrator\Authentication\UserManagementAccess;
 use Joomla\Component\Externallogin\Administrator\Model\UserModel;
 use Joomla\Utilities\ArrayHelper;
 
@@ -49,6 +51,43 @@ class UsersController extends BaseController
     }
 
     /**
+     * The access rules of the current user, once they may edit accounts at all.
+     *
+     * @throws NotAllowed When the current user may not edit accounts in com_users
+     */
+    private function requireAccountEditAccess(): UserManagementAccess
+    {
+        $access = UserManagementAccess::forCurrentUser();
+
+        if (!$access->canEditAccounts()) {
+            throw new NotAllowed(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+        }
+
+        return $access;
+    }
+
+    /**
+     * Drop the Super User accounts a non-Super-User selected, and say so.
+     *
+     * @param int[] $cid The selected user ids
+     *
+     * @return int[] The ids the current user may change
+     */
+    private function filterChangeableAccounts(UserManagementAccess $access, array $cid): array
+    {
+        $allowed = $access->filterChangeableAccounts($cid);
+
+        if (count($allowed) < count($cid)) {
+            Factory::getApplication()->enqueueMessage(
+                Text::plural('COM_EXTERNALLOGIN_USERS_N_SUPER_USERS_SKIPPED', count($cid) - count($allowed)),
+                'warning'
+            );
+        }
+
+        return array_values($allowed);
+    }
+
+    /**
      * Enable external login users to login using classical Joomla! method.
      *
      * @since   2.1.0
@@ -57,6 +96,7 @@ class UsersController extends BaseController
     {
         // Check for request forgeries
         Session::checkToken() or die(Text::_('JINVALID_TOKEN'));
+        $access = $this->requireAccountEditAccess();
 
         // Get items to publish from the request.
         $cid = Factory::getApplication()->getInput()->get('cid', [], 'array');
@@ -71,6 +111,7 @@ class UsersController extends BaseController
             if ($model) {
                 // Make sure the item ids are integers
                 ArrayHelper::toInteger($cid);
+                $cid = $this->filterChangeableAccounts($access, $cid);
 
                 // Publish the items.
                 try {
@@ -95,6 +136,7 @@ class UsersController extends BaseController
     {
         // Check for request forgeries
         Session::checkToken() or die(Text::_('JINVALID_TOKEN'));
+        $access = $this->requireAccountEditAccess();
 
         // Get items to publish from the request.
         $cid = Factory::getApplication()->getInput()->get('cid', [], 'array');
@@ -109,6 +151,7 @@ class UsersController extends BaseController
             if ($model) {
                 // Make sure the item ids are integers
                 ArrayHelper::toInteger($cid);
+                $cid = $this->filterChangeableAccounts($access, $cid);
 
                 // Publish the items.
                 try {
@@ -133,6 +176,7 @@ class UsersController extends BaseController
     {
         // Check for request forgeries
         Session::checkToken() or die(Text::_('JINVALID_TOKEN'));
+        $access = $this->requireAccountEditAccess();
 
         // Get items to publish from the request.
         $cid = Factory::getApplication()->getInput()->get('cid', [], 'array');
@@ -147,6 +191,7 @@ class UsersController extends BaseController
             if ($model) {
                 // Make sure the item ids are integers
                 ArrayHelper::toInteger($cid);
+                $cid = $this->filterChangeableAccounts($access, $cid);
 
                 // Publish the items.
                 try {
@@ -171,6 +216,7 @@ class UsersController extends BaseController
     {
         // Check for request forgeries
         Session::checkToken() or die(Text::_('JINVALID_TOKEN'));
+        $access = $this->requireAccountEditAccess();
 
         // Get server id.
         $sid = Factory::getApplication()->getInput()->getInt('server');
@@ -181,7 +227,7 @@ class UsersController extends BaseController
 
         if ($model) {
             // Publish the items.
-            $success = $model->disableExternalloginGlobal($sid);
+            $success = $model->disableExternalloginGlobal($sid, $access->mayChangeAccount(...));
         } else {
             $success = false;
         }
@@ -204,6 +250,7 @@ class UsersController extends BaseController
     {
         // Check for request forgeries
         Session::checkToken() or die(Text::_('JINVALID_TOKEN'));
+        $access = $this->requireAccountEditAccess();
         $input = Factory::getApplication()->getInput();
 
         // Get items to publish from the request.
@@ -220,6 +267,7 @@ class UsersController extends BaseController
             if ($model) {
                 // Make sure the item ids are integers
                 ArrayHelper::toInteger($cid);
+                $cid = $this->filterChangeableAccounts($access, $cid);
 
                 // Publish the items.
                 try {
@@ -244,6 +292,7 @@ class UsersController extends BaseController
     {
         // Check for request forgeries
         Session::checkToken() or die(Text::_('JINVALID_TOKEN'));
+        $access = $this->requireAccountEditAccess();
         $app = Factory::getApplication();
 
         // Get server id.
@@ -257,7 +306,7 @@ class UsersController extends BaseController
             // Publish the items.
             try {
                 // Check if enable was successful
-                if ($model->enableExternalloginGlobal($sid)) {
+                if ($model->enableExternalloginGlobal($sid, $access->mayChangeAccount(...))) {
                     $this->setMessage(Text::_('COM_EXTERNALLOGIN_USERS_ALL_USERS_JOOMLA_ENABLED'));
                 }
             } catch (Exception $e) {

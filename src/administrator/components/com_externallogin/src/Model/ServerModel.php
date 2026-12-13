@@ -22,6 +22,7 @@ use Joomla\CMS\Table\Table;
 use Joomla\CMS\User\UserFactoryInterface;
 use Joomla\CMS\User\UserHelper;
 use Joomla\Database\DatabaseDriver;
+use Joomla\Component\Externallogin\Administrator\Authentication\UserManagementAccess;
 use Joomla\Component\Externallogin\Administrator\Helper\ExternalloginHelper;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
@@ -156,12 +157,70 @@ class ServerModel extends AdminModel
     }
 
     /**
+     * Deleting a server also removes every account binding to it, so it needs the same rights
+     * as configuring one (see ServerController::allowEdit()).
+     *
+     * @param object $record A record object
+     */
+    protected function canDelete($record)
+    {
+        return parent::canDelete($record) && UserManagementAccess::forCurrentUser()->canConfigureServers();
+    }
+
+    /**
+     * Publishing, unpublishing, and ordering decide which servers accept logins, so they need
+     * the same rights as configuring one.
+     *
+     * @param object $record A record object
+     */
+    protected function canEditState($record)
+    {
+        return parent::canEditState($record) && UserManagementAccess::forCurrentUser()->canConfigureServers();
+    }
+
+    /**
+     * Only a Super User may make a Super User group the default group of a server, as in
+     * com_users: the plugin writes that group to every account the server registers. A server
+     * that already has one keeps it when someone else edits its other settings.
+     *
+     * AdminModel::save() turns the exception into the error the form shows.
+     *
+     * @param Table $table The table about to be stored
+     *
+     * @throws Exception When the current user may not grant the default group
+     */
+    protected function prepareTable($table)
+    {
+        parent::prepareTable($table);
+
+        $usergroup = (int) (new Registry($table->params))->get('usergroup', 0);
+
+        if ($usergroup <= 0 || UserManagementAccess::forCurrentUser()->mayAssignGroup($usergroup)) {
+            return;
+        }
+
+        $stored = $this->getTable();
+
+        if ($table->id && $stored->load($table->id) && (int) $stored->params->get('usergroup', 0) === $usergroup) {
+            return;
+        }
+
+        throw new Exception(Text::_('COM_EXTERNALLOGIN_ERROR_SUPER_USER_GROUP_NOT_ALLOWED'));
+    }
+
+    /**
      * Upload users.
      *
      * @param Form $form Form
+     * @param UserManagementAccess|null $access The rules of the current user; null for the current request
+     *
+     * @return int The rows skipped because they change a Super User or grant a Super User group
      */
-    public function upload($form)
+    public function upload($form, ?UserManagementAccess $access = null)
     {
+        $access ??= UserManagementAccess::forCurrentUser();
+        $skipped = 0;
+
         $files = Factory::getApplication()->getInput()->files->get('jform', null, 'array');
         $sid = (int) $form['id'];
 
@@ -185,6 +244,11 @@ class ServerModel extends AdminModel
             $user = $userFactory->loadUserById(0);
 
             if ($id = intval(UserHelper::getUserId($data[0]))) {
+                if (!$access->mayChangeAccount($id)) {
+                    $skipped++;
+                    continue;
+                }
+
                 $user->load($id);
             }
 
@@ -199,6 +263,13 @@ class ServerModel extends AdminModel
                     $user->groups[] = intval($group);
                 } else {
                     $user->groups = array_merge((array) $user->groups, (array) ExternalloginHelper::getGroups($group));
+                }
+            }
+
+            foreach ($user->groups as $group) {
+                if (!$access->mayAssignGroup((int) $group)) {
+                    $skipped++;
+                    continue 2;
                 }
             }
 
@@ -228,5 +299,7 @@ class ServerModel extends AdminModel
         } while ($data);
 
         fclose($handle);
+
+        return $skipped;
     }
 }
