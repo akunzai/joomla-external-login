@@ -362,6 +362,19 @@ class ExternalloginHelper
     }
 
     /**
+     * Undo csvCell() on a value read back from an export: drop the single quote it put in front
+     * of a formula-initiating character.
+     */
+    public static function csvValue(mixed $value): mixed
+    {
+        if (is_string($value) && preg_match('/^\'[=+\-@\t\r\n＝＋－＠]/u', $value) === 1) {
+            return substr($value, 1);
+        }
+
+        return $value;
+    }
+
+    /**
      * Whether an identity provider answered the autologin probe, remembered for one minute.
      *
      * Autologin probes the provider before it redirects a new guest there. A guest request

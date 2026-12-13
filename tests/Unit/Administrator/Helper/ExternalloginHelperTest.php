@@ -151,6 +151,17 @@ class ExternalloginHelperTest extends TestCase
         $this->assertSame($expected, ExternalloginHelper::csvCell($value));
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerCsvCells')]
+    public function testCsvValueRestoresWhatCsvCellWrote(mixed $value): void
+    {
+        $this->assertSame($value, ExternalloginHelper::csvValue(ExternalloginHelper::csvCell($value)));
+    }
+
+    public function testCsvValueLeavesAnOrdinaryLeadingQuoteAlone(): void
+    {
+        $this->assertSame("'quoted", ExternalloginHelper::csvValue("'quoted"));
+    }
+
     /**
      * @return array<string, array{mixed, mixed}>
      */
