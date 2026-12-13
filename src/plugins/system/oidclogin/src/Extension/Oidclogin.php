@@ -729,17 +729,39 @@ class Oidclogin extends CMSPlugin
             $extResponse->subject = $subject;
         }
 
+        // Joomla rejects these characters in a username. Where the username claim chooses the
+        // account (username mode), removing them would make two identities the provider keeps
+        // apart reach the same account ("ad;min" and "admin"), so such a login is denied. In
+        // subject mode the verified issuer + subject choose the account and the claim only
+        // names it.
+        $sanitizedUsername = str_replace(
+            ['<', '>', '"', "'", '%', ';', '(', ')', '&', '\\'],
+            '',
+            $username
+        );
+        $isSubjectMode = $extResponse->issuer !== null && SubjectBinding::isSubjectMode($params);
+
+        if ($sanitizedUsername !== $username && !$isSubjectMode) {
+            $this->log(
+                $params,
+                'log_login',
+                'system-oidclogin-login',
+                'Username claim with characters that Joomla does not accept on server ' . $server->id,
+                Log::WARNING
+            );
+
+            $this->deny($event, $response, $extResponse, Text::_('PLG_SYSTEM_OIDCLOGIN_USERNAME_NOT_ACCEPTED'));
+
+            return;
+        }
+
         // @phpstan-ignore assign.propertyType
         $extResponse->status = Authentication::STATUS_SUCCESS;
         $extResponse->server = $server;
         $extResponse->type = 'system.oidclogin';
         $extResponse->message = '';
 
-        $extResponse->username = str_replace(
-            ['<', '>', '"', "'", '%', ';', '(', ')', '&', '\\'],
-            '',
-            $username
-        );
+        $extResponse->username = $sanitizedUsername;
 
         $extResponse->email = str_replace(
             ['<', '>', '"', "'", '%', ';', '(', ')', '&', '\\'],

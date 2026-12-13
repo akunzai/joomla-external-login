@@ -530,6 +530,37 @@ class Caslogin extends CMSPlugin
     }
 
     /**
+     * Claims this login attempt with an explicit denial rather than a silent early return.
+     * Leaving result empty lets authentication/externallogin skip stopPropagation(), so a later
+     * core plugin (authentication/joomla) overwrites the response with the misleading
+     * "Empty password not allowed." message (same class of bug as #249).
+     */
+    private function deny(Event $event, AuthenticationResponse $response, ExternalAuthenticationResponse $extResponse, string $message): void
+    {
+        // @phpstan-ignore assign.propertyType
+        $extResponse->status = Authentication::STATUS_DENIED;
+        $extResponse->type = 'system.caslogin';
+        $extResponse->error_message = $message;
+
+        if ($response !== $extResponse) {
+            // @phpstan-ignore assign.propertyType
+            $response->status = $extResponse->status;
+            $response->type = $extResponse->type;
+            $response->error_message = $extResponse->error_message;
+        }
+
+        $event->setArgument('response', $extResponse);
+
+        if ($event instanceof ResultAwareInterface) {
+            $event->addResult(true);
+        } else {
+            $results = $event->getArgument('result', []);
+            $results[] = true;
+            $event->setArgument('result', $results);
+        }
+    }
+
+    /**
      * External Login event.
      */
     public function onExternalLogin(Event $event): void
@@ -574,34 +605,31 @@ class Caslogin extends CMSPlugin
                     );
                 }
 
-                // Claim this attempt with an explicit denial rather than a silent early return.
-                // Leaving result empty lets authentication/externallogin skip stopPropagation(), so
-                // a later core plugin (authentication/joomla) overwrites the response with the
-                // misleading "Empty password not allowed." message (same class of bug as #249).
-                // @phpstan-ignore assign.propertyType
-                $extResponse->status = Authentication::STATUS_DENIED;
-                $extResponse->type = 'system.caslogin';
-                $extResponse->error_message = Text::_('PLG_SYSTEM_CASLOGIN_EMAIL_NOT_VERIFIED');
-
-                if ($response !== $extResponse) {
-                    // @phpstan-ignore assign.propertyType
-                    $response->status = $extResponse->status;
-                    $response->type = $extResponse->type;
-                    $response->error_message = $extResponse->error_message;
-                }
-
-                $event->setArgument('response', $extResponse);
-
-                if ($event instanceof ResultAwareInterface) {
-                    $event->addResult(true);
-                } else {
-                    $results = $event->getArgument('result', []);
-                    $results[] = true;
-                    $event->setArgument('result', $results);
-                }
+                $this->deny($event, $response, $extResponse, Text::_('PLG_SYSTEM_CASLOGIN_EMAIL_NOT_VERIFIED'));
 
                 return;
             }
+        }
+
+        // Joomla rejects these characters in a username. The CAS username chooses the account,
+        // so removing them would make two identities the server keeps apart reach the same
+        // account ("ad;min" and "admin"): such a login is denied.
+        $username = $this->xpath->evaluate($params->get('username_xpath'), $this->success);
+
+        if (is_string($username) && strpbrk($username, '<>"\'%;()&\\') !== false) {
+            if ($params->get('log_login', 0)) {
+                Log::add(
+                    new ExternalloginLogEntry(
+                        'Username with characters that Joomla does not accept on server ' . $sid,
+                        Log::WARNING,
+                        'system-caslogin-login'
+                    )
+                );
+            }
+
+            $this->deny($event, $response, $extResponse, Text::_('PLG_SYSTEM_CASLOGIN_USERNAME_NOT_ACCEPTED'));
+
+            return;
         }
 
         // @phpstan-ignore assign.propertyType
@@ -610,11 +638,7 @@ class Caslogin extends CMSPlugin
         $extResponse->type = 'system.caslogin';
         $extResponse->message = '';
 
-        $extResponse->username = str_replace(
-            ['<', '>', '"', "'", '%', ';', '(', ')', '&', '\\'],
-            '',
-            $this->xpath->evaluate($params->get('username_xpath'), $this->success)
-        );
+        $extResponse->username = $username;
 
         $extResponse->email = str_replace(
             ['<', '>', '"', "'", '%', ';', '(', ')', '&', '\\'],
