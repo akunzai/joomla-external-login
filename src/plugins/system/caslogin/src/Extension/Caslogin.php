@@ -658,6 +658,10 @@ class Caslogin extends CMSPlugin
                 );
             }
 
+            // Group mapping is configured, so no matching node means "no groups":
+            // the bridge plugin must then drop previously mapped groups, not keep them.
+            $extResponse->groups = [];
+
             // Add result to the result array
             if ($event instanceof ResultAwareInterface) {
                 $event->addResult(true);

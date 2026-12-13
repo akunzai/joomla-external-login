@@ -783,6 +783,10 @@ class Oidclogin extends CMSPlugin
                 Log::WARNING
             );
 
+            // Group mapping is configured, so an absent or empty claim means "no groups":
+            // the bridge plugin must then drop previously mapped groups, not keep them.
+            $extResponse->groups = [];
+
             if ($event instanceof ResultAwareInterface) {
                 $event->addResult(true);
             } else {

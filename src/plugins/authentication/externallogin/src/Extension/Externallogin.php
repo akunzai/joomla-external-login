@@ -268,8 +268,7 @@ class Externallogin extends CMSPlugin
             );
         }
 
-        $config    = ComponentHelper::getParams('com_users');
-        $defaultUserGroup = $params->get('usergroup', $config->get('new_usertype', 2));
+        $defaultUserGroup = $this->getDefaultUserGroup($params);
 
         // Add the new groups
         $groups = empty($response->groups) ? [$defaultUserGroup] : $response->groups;
@@ -298,6 +297,23 @@ class Externallogin extends CMSPlugin
         }
 
         return $response;
+    }
+
+    /**
+     * The group a user gets when the IdP grants no mapped group: the server's default
+     * group, else the com_users default for new users.
+     *
+     * @param Registry $params The server params
+     */
+    private function getDefaultUserGroup($params): int
+    {
+        $group = $params->get('usergroup');
+
+        if ($group !== null && $group !== '') {
+            return (int) $group;
+        }
+
+        return (int) ComponentHelper::getParams('com_users')->get('new_usertype', 2);
     }
 
     /**
@@ -333,8 +349,18 @@ class Externallogin extends CMSPlugin
             $isNeedsUpdate = true;
         }
 
-        // Needs to update groups?
-        if (!empty($response->groups)) {
+        // Needs to update groups? null means the server maps no groups; an array, even an
+        // empty one, is the full set the IdP grants now, so a revoked role must not survive.
+        if ($response->groups !== null) {
+            $groups = empty($response->groups)
+                ? [$this->getDefaultUserGroup($params)]
+                : $response->groups;
+            $groups = array_values(array_unique(array_map('intval', $groups)));
+
+            // User::save() below syncs #__user_usergroup_map to $user->groups, so keep the
+            // loaded (old) groups from overwriting the new ones when the profile also changed.
+            $user->groups = array_combine($groups, $groups);
+
             // Delete the old groups
             $query = $db->getQuery(true);
             $query->delete('#__user_usergroup_map')->where('user_id = ' . $userId);
@@ -345,8 +371,8 @@ class Externallogin extends CMSPlugin
             $query = $db->getQuery(true);
             $query->insert('#__user_usergroup_map')->columns('user_id, group_id');
 
-            foreach ($response->groups as $group) {
-                $query->values($userId . ',' . intval($group));
+            foreach ($groups as $group) {
+                $query->values($userId . ',' . $group);
             }
 
             $db->setQuery($query);
@@ -354,7 +380,6 @@ class Externallogin extends CMSPlugin
 
             if ($isLogAutoUpdate) {
                 $serverId = $response->server->id;
-                $groups = $response->groups;
                 Log::add(
                     new ExternalloginLogEntry(
                         'Auto-update new groups of user "' . $user->username .
