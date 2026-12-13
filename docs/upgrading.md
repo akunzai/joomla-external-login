@@ -10,6 +10,14 @@ On servers with **Auto-update** and a group mapping (OIDC **Groups claim**, CAS 
 - Check that your IdP actually sends the group claim before upgrading: a missing claim (for example Keycloak roles that are only in the access token, see [known limitations](known-limitations.md)) now moves every account on that server to the default group at its next login.
 - Servers without a group mapping, or with Auto-update off, are unchanged.
 
+## 5.3.1 (external-only accounts)
+
+An account that is bound to a server and has its Joomla login disabled (no Joomla password, as every auto-registered account starts) now logs in through its identity provider only.
+
+- Joomla's **remember-me cookie** and **passkey** logins are refused for such an account. Before, they kept working after the identity provider or an administrator had cut the account off.
+- The same holds for every other login that does not come through the server, such as a **Joomla API token**. Enable Joomla login for an account that needs one (**External Login → Users → Enable Joomla**).
+- A visitor who relied on remember-me is sent through the identity provider again. Accounts with Joomla login enabled are unchanged.
+
 ## 5.3 (OIDC subject binding)
 
 OIDC servers can bind accounts to the provider's verified issuer and subject (`iss` + `sub`) instead of the username claim, so a changed username or email at the provider no longer moves a person into another account. See [server binding](server-binding.md#which-account-a-login-reaches).

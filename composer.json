@@ -56,6 +56,7 @@
 			"Joomla\\Component\\Externallogin\\Administrator\\": "src/administrator/components/com_externallogin/src/",
 			"Joomla\\Plugin\\Authentication\\Externallogin\\Extension\\": "src/plugins/authentication/externallogin/src/Extension/",
 			"Joomla\\Plugin\\System\\Caslogin\\Extension\\": "src/plugins/system/caslogin/src/Extension/",
+			"Joomla\\Plugin\\System\\Externallogin\\Extension\\": "src/plugins/system/externallogin/src/Extension/",
 			"Joomla\\Plugin\\System\\Oidclogin\\": "src/plugins/system/oidclogin/src/",
 			"Tests\\": "tests/"
 		},

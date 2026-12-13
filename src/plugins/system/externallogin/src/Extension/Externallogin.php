@@ -16,6 +16,7 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Application\CMSApplication;
 use Joomla\CMS\Component\ComponentHelper;
+use Joomla\CMS\Event\User\LoginEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
@@ -27,6 +28,7 @@ use Joomla\Component\Externallogin\Administrator\Service\Logger\ExternalloginLog
 use Joomla\Component\Externallogin\Administrator\Table\ServerTable;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Event\DispatcherInterface;
+use Joomla\Event\Priority;
 
 /**
  * External Login - System plugin.
@@ -49,6 +51,45 @@ class Externallogin extends CMSPlugin
             Log::ALL,
             ['system-externallogin-deletion', 'system-externallogin-password']
         );
+        // Ahead of the user plugins: plg_user_joomla starts the session in its own onUserLogin.
+        $dispatcher->addListener('onUserLogin', [$this, 'refuseNativeLoginOfExternalOnlyAccount'], Priority::HIGH);
+    }
+
+    /**
+     * Refuse a login that did not come through an external server when the account is bound to
+     * one and has no Joomla password ("Joomla login disabled").
+     *
+     * Such an account answers to its identity provider only. Joomla's remember-me cookie and
+     * passkey logins check neither the password nor this extension's block lists, binding and
+     * server state, so they would keep working after the identity provider or an administrator
+     * has cut the account off.
+     *
+     * @see \Joomla\Plugin\Authentication\Cookie\Extension\Cookie::onUserAuthenticate()
+     * @see \Joomla\Plugin\System\Webauthn\PluginTraits\AjaxHandlerLogin::loginUser()
+     */
+    public function refuseNativeLoginOfExternalOnlyAccount(LoginEvent $event): void
+    {
+        $response = $event->getAuthenticationResponse();
+        $username = (string) ($response['username'] ?? '');
+
+        if (($response['type'] ?? '') === 'externallogin' || $username === '') {
+            return;
+        }
+
+        $dbo = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $dbo->getQuery(true)
+            ->select('COUNT(*)')
+            ->from('#__externallogin_users AS e')
+            ->join('INNER', '#__users AS u ON u.id = e.user_id')
+            ->where('u.username = :username')
+            ->where('u.password = ' . $dbo->quote(''))
+            ->bind(':username', $username);
+        $dbo->setQuery($query);
+
+        if ((int) $dbo->loadResult() > 0) {
+            $event->addResult(false);
+            $event->stopPropagation();
+        }
     }
 
     /**
