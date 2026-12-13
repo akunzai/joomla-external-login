@@ -394,7 +394,7 @@ class ExternalloginTest extends TestCase
      */
     private function runAutoupdateLogin(?array $groups, string $storedEmail, array $storedGroups): array
     {
-        $server = (object) ['id' => 1, 'params' => new Registry([
+        $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
             'regex_user' => '.*',
             'regex_email' => '.*',
             'autoupdate' => 1,
