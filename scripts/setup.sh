@@ -212,6 +212,11 @@ finish() {
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 MISE_LOCAL=mise.local.toml
+# install.sh runs compose dozens of times; keep its output out of the wizard's screen.
+INSTALL_LOG=.devcontainer/joomla/logs/setup-install.log
+# podman compose prints a banner on every call that hands off to docker-compose.
+# https://docs.podman.io/en/latest/markdown/podman-compose.1.html
+export PODMAN_COMPOSE_WARNING_LOGS=false
 # write_env and _existing work on the ports file; mise.local.toml goes through remember().
 ENV_FILE=.devcontainer/.env
 SECRETS_DIR=.devcontainer/.secrets
@@ -497,8 +502,12 @@ if report check_stack; then
 elif confirm "Start the stack with '$CONTAINER_COMPOSE' and install the extension now?"; then
   compose up -d
   say "Installing Joomla and the extension (.devcontainer/joomla/install.sh)..."
-  CONTAINER_COMPOSE="$CONTAINER_COMPOSE" CAS_E2E_SERVERS="$(setting CAS_E2E_SERVERS)" \
-    .devcontainer/joomla/install.sh >/dev/null
+  mkdir -p "$(dirname "$INSTALL_LOG")"
+  if ! CONTAINER_COMPOSE="$CONTAINER_COMPOSE" CAS_E2E_SERVERS="$(setting CAS_E2E_SERVERS)" \
+    .devcontainer/joomla/install.sh >"$INSTALL_LOG" 2>&1; then
+    warn "install.sh failed; the last lines of $INSTALL_LOG:"
+    tail -n 15 "$INSTALL_LOG" | sed 's/^/    /'
+  fi
   apereo_enabled && say "Waiting for Apereo CAS (a minute or two)..."
   for _ in {1..60}; do check_stack >/dev/null && break; sleep 5; done
   report check_stack || SKIPPED+=("start the stack (.devcontainer/AGENTS.md)")
