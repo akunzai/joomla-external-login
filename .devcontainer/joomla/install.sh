@@ -29,6 +29,8 @@ JOOMLA_DB_PASSWORD="${JOOMLA_DB_PASSWORD:-${MYSQL_ROOT_PASSWORD:-secret}}"
 JOOMLA_DB_USER="${JOOMLA_DB_USER:-root}"
 JOOMLA_COOKIE_DOMAIN="${JOOMLA_COOKIE_DOMAIN:-}"
 DEV_HTTPS_PORT="${DEV_HTTPS_PORT:-8443}"
+# Space- or comma-separated opt-in CAS servers next to Keycloak's (see .devcontainer/README.md).
+CAS_E2E_SERVERS="${CAS_E2E_SERVERS:-}"
 if [[ ! "${DEV_HTTPS_PORT}" =~ ^[0-9]+$ ]]; then
   echo "DEV_HTTPS_PORT must be a port number, got: ${DEV_HTTPS_PORT}" >&2
   exit 1
@@ -160,6 +162,15 @@ if dc_exec joomla test -f /var/www/html/cli/joomla.php; then
   OIDC_SUBJECT_PARAMS='{"autoregister":"1","autoupdate":"1","autologout":"1","post_logout_redirect":"https://www.dev.localhost:'"${DEV_HTTPS_PORT}"'/","issuer":"https://auth.dev.localhost:'"${DEV_HTTPS_PORT}"'/realms/demo","client_id":"joomla-oidc","client_secret":"dev-oidc-secret","binding_mode":"subject","username_claim":"email","name_claim":"name","email_claim":"email","log_autoupdate":"1","log_not_activated":"1"}'
   joomla_mysql -e "INSERT IGNORE INTO ${JOOMLA_DB_PREFIX}externallogin_servers (title, published, plugin, ordering, params) VALUES ('Keycloak OIDC (subject)', 1, 'system.oidclogin', 3, '${OIDC_SUBJECT_PARAMS}');"
 
+  if [[ ",${CAS_E2E_SERVERS// /,}," == *",apereo,"* ]]; then
+    echo "Adding Apereo CAS Server definition ..."
+    # The native CAS server (compose profile apereo). CAS 3.0 by default; the e2e spec switches
+    # cas_v3 off to cover CAS 2.0, where Apereo also releases attributes on /serviceValidate.
+    # Its fixture identity has its own email, so it never meets the Keycloak servers' accounts.
+    APEREO_PARAMS="{\"autoregister\":\"1\",\"autoupdate\":\"1\",\"autologout\":\"1\",\"ssl\":\"1\",\"url\":\"cas.dev.localhost\",\"dir\":\"cas\",\"cas_v3\":\"1\",\"port\":\"${DEV_HTTPS_PORT}\",\"username_xpath\":\"string(cas:attributes/cas:email)\",\"name_xpath\":\"string(cas:attributes/cas:cn)\",\"email_xpath\":\"string(cas:attributes/cas:email)\"}"
+    joomla_mysql -e "INSERT IGNORE INTO ${JOOMLA_DB_PREFIX}externallogin_servers (title, published, plugin, ordering, params) VALUES ('Apereo CAS', 1, 'system.caslogin', 4, '${APEREO_PARAMS}');"
+  fi
+
   echo "Configuring External Login module ..."
   # Get the server IDs for Keycloak CAS and Keycloak OIDC
   # shellcheck disable=2312
@@ -168,8 +179,12 @@ if dc_exec joomla test -f /var/www/html/cli/joomla.php; then
   OIDC_SERVER_ID=$(joomla_mysql -sN -e "SELECT id FROM ${JOOMLA_DB_PREFIX}externallogin_servers WHERE title='Keycloak OIDC' LIMIT 1;" | tr -d '\r')
   # shellcheck disable=2312
   OIDC_SUBJECT_SERVER_ID=$(joomla_mysql -sN -e "SELECT id FROM ${JOOMLA_DB_PREFIX}externallogin_servers WHERE title='Keycloak OIDC (subject)' LIMIT 1;" | tr -d '\r')
+  # shellcheck disable=2312
+  APEREO_SERVER_ID=$(joomla_mysql -sN -e "SELECT id FROM ${JOOMLA_DB_PREFIX}externallogin_servers WHERE title='Apereo CAS' LIMIT 1;" | tr -d '\r')
   # Update module params with server selection and show_logout (CAS listed first so it stays the default selection)
-  MODULE_PARAMS="{\"server\":[\"${SERVER_ID}\",\"${OIDC_SERVER_ID}\",\"${OIDC_SUBJECT_SERVER_ID}\"],\"cache\":\"0\",\"layout\":\"_:default\",\"show_logout\":\"1\"}"
+  MODULE_SERVERS="\"${SERVER_ID}\",\"${OIDC_SERVER_ID}\",\"${OIDC_SUBJECT_SERVER_ID}\""
+  [[ -n "${APEREO_SERVER_ID}" ]] && MODULE_SERVERS+=",\"${APEREO_SERVER_ID}\""
+  MODULE_PARAMS="{\"server\":[${MODULE_SERVERS}],\"cache\":\"0\",\"layout\":\"_:default\",\"show_logout\":\"1\"}"
   joomla_mysql -e "UPDATE ${JOOMLA_DB_PREFIX}modules SET published=1, position='sidebar-right', params='${MODULE_PARAMS}' WHERE module='mod_externallogin_site' AND client_id=0;"
   # Get module ID
   # shellcheck disable=2312

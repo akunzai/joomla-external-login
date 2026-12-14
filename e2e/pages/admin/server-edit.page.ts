@@ -139,6 +139,12 @@ export class ServerEditPage {
     }
   }
 
+  /** CAS servers: validate on /p3/serviceValidate (CAS 3.0) or /serviceValidate (CAS 2.0). */
+  async setCasV3(enabled: boolean) {
+    await this.clickTab(/CAS parameters/i);
+    await this.page.locator(`input[name="jform[params][cas_v3]"][value="${enabled ? 1 : 0}"]`).check({ force: true });
+  }
+
   async save() {
     await this.saveButton.click();
     await this.page.waitForLoadState('networkidle');

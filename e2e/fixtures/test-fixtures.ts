@@ -9,6 +9,7 @@ import { LogsPage } from '../pages/admin/logs.page';
 import { PluginsPage } from '../pages/admin/plugins.page';
 import { SiteHomePage } from '../pages/site/home.page';
 import { KeycloakLoginPage } from '../pages/keycloak/login.page';
+import { ApereoLoginPage } from '../pages/apereo/login.page';
 
 // Test credentials
 export const ADMIN_USERNAME = 'admin';
@@ -24,6 +25,11 @@ export const KEYCLOAK_USER_DISPLAY_NAME = 'Foo Bar';
 export const OIDC_KEYCLOAK_USERNAME = 'test2';
 export const OIDC_KEYCLOAK_PASSWORD = 'test2';
 export const OIDC_KEYCLOAK_USER_EMAIL = 'test2@example.com';
+// Apereo CAS fixture (.devcontainer/cas/config/cas.properties), for the opt-in apereo project.
+export const APEREO_USERNAME = 'test';
+export const APEREO_PASSWORD = 'test';
+export const APEREO_USER_EMAIL = 'apereo@example.org';
+export const APEREO_USER_DISPLAY_NAME = 'Apereo Test User';
 
 // Define fixture types
 type Fixtures = {
@@ -37,6 +43,7 @@ type Fixtures = {
   pluginsPage: PluginsPage;
   siteHomePage: SiteHomePage;
   keycloakLoginPage: KeycloakLoginPage;
+  apereoLoginPage: ApereoLoginPage;
   authenticatedAdminPage: void;
 };
 
@@ -80,6 +87,10 @@ export const test = base.extend<Fixtures>({
 
   keycloakLoginPage: async ({ page }, use) => {
     await use(new KeycloakLoginPage(page));
+  },
+
+  apereoLoginPage: async ({ page }, use) => {
+    await use(new ApereoLoginPage(page));
   },
 
   authenticatedAdminPage: async ({ page, adminLoginPage }, use) => {
