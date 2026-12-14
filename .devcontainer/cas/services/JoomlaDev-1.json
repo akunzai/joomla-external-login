@@ -1,0 +1,10 @@
+{
+  "@class": "org.apereo.cas.services.CasRegisteredService",
+  "serviceId": "^https://www\\.dev\\.localhost(:\\d+)?/.*",
+  "name": "JoomlaDev",
+  "id": 1,
+  "description": "The Joomla dev site on https://www.dev.localhost",
+  "attributeReleasePolicy": {
+    "@class": "org.apereo.cas.services.ReturnAllAttributeReleasePolicy"
+  }
+}

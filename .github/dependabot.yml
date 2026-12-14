@@ -22,6 +22,19 @@ updates:
         patterns:
           - "*"
 
+  # Image tags pinned in the dev container's compose.yml (apereo/cas, mysql, traefik, ...).
+  # The joomla and keycloak images are built from Dockerfiles, bumped by their own workflows.
+  - package-ecosystem: docker-compose
+    directory: /.devcontainer
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      docker-compose-all:
+        patterns:
+          - "*"
+
   - package-ecosystem: npm
     directory: /e2e
     schedule:

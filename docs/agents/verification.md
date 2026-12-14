@@ -33,7 +33,9 @@ Task runner commands are defined in `composer.json`.
 | Unit tests (all) | `composer test` |
 | Single test | `composer test -- --filter <pattern>` |
 | Extension package build | `./bundle.sh` |
+| E2E environment check | `scripts/setup.sh --check` |
 | E2E tests (headless) | `cd e2e && bun run --bun test` |
+| E2E against Apereo CAS | `CAS_E2E_SERVERS=apereo` stack (`.devcontainer/AGENTS.md`), then `cd e2e && bun run --bun test -- --project=apereo` |
 
 **A flaky test gets its cause fixed.** A sleep, a retry until green, or a
 skip only hides it. Where the cause cannot be found, delete the test and say
@@ -42,6 +44,8 @@ why in the request, so the gap is on the record rather than in the suite.
 ## Human prerequisites
 
 Run once, by a person. The start command fails until they are done.
+`scripts/setup.sh` walks through the E2E ones; an agent confirms them with
+`scripts/setup.sh --check`, which never prompts and prints one ✓/✗ line per check.
 
 - [ ] Install toolchain via `mise install` (PHP 8.4, Composer, Bun)
 - [ ] Run `composer install` in repository root

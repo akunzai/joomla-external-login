@@ -43,6 +43,16 @@ export class ServersPage {
     await this.page.getByRole('link', { name: title, exact: true }).click();
   }
 
+  /** The server's id, read from its edit link, so a spec need not assume install order. */
+  async getServerId(title: string): Promise<number> {
+    const href = await this.page.getByRole('link', { name: title, exact: true }).getAttribute('href');
+    const id = Number(href?.match(/[?&]id=(\d+)/)?.[1]);
+    if (!id) {
+      throw new Error(`No server titled "${title}" (href=${href})`);
+    }
+    return id;
+  }
+
   async getServerCount(): Promise<number> {
     const rows = this.page.locator('table tbody tr');
     return rows.count();

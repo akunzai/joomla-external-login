@@ -30,6 +30,25 @@ async function globalSetup(config: FullConfig) {
     throw new Error('Joomla did not become ready in time');
   }
 
+  // Apereo CAS (a Spring Boot app) starts well after Joomla; wait for its login page too.
+  if ((process.env.CAS_E2E_SERVERS ?? '').split(/[\s,]+/).includes('apereo')) {
+    const casURL = `https://cas.dev.localhost:${process.env.DEV_HTTPS_PORT || '8443'}/cas/login`;
+    console.log('Waiting for Apereo CAS to be ready...');
+    const deadline = Date.now() + 180_000;
+    for (;;) {
+      const response = await page.goto(casURL, { timeout: 5000 }).catch(() => null);
+      if (response?.ok()) {
+        console.log('Apereo CAS is ready!');
+        break;
+      }
+      if (Date.now() > deadline) {
+        await browser.close();
+        throw new Error(`Apereo CAS did not become ready in time (${casURL})`);
+      }
+      await page.waitForTimeout(2000);
+    }
+  }
+
   await browser.close();
 }
 

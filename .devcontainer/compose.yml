@@ -91,6 +91,35 @@ services:
       - traefik.http.routers.keycloak.rule=Host(`auth.dev.localhost`)
       - traefik.http.services.keycloak.loadbalancer.server.port=8080
 
+  # Native Apereo CAS, opt-in: `compose --profile apereo up -d` (CAS_E2E_SERVERS=apereo).
+  # The stock image is configured only by the mounted files below.
+  cas:
+    # https://hub.docker.com/r/apereo/cas — pin the release for reproducible E2E runs
+    image: docker.io/apereo/cas:8.0.5
+    profiles:
+      - apereo
+    environment:
+      # The entrypoint defaults to -Xmx4096M; a dev server with one user needs far less.
+      JVM_MEM_OPTS: -Xms256m -Xmx1g
+      # Read by cas.server.name in cas.properties: the public URL carries this port.
+      DEV_HTTPS_PORT: ${DEV_HTTPS_PORT:-8443}
+    volumes:
+      - type: bind
+        source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/cas/config/cas.properties
+        target: /etc/cas/config/cas.properties
+        read_only: true
+      - type: bind
+        source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/cas/services
+        target: /etc/cas/services
+        read_only: true
+    depends_on:
+      - traefik
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.cas.entrypoints=websecure
+      - traefik.http.routers.cas.rule=Host(`cas.dev.localhost`)
+      - traefik.http.services.cas.loadbalancer.server.port=8080
+
   mysql:
     # https://hub.docker.com/_/mysql — pin major.minor for reproducible CI pulls / cache hits
     image: mysql:8.4
@@ -112,6 +141,7 @@ services:
         # getent and PHP gethostbyname follow these aliases. curl does not.
         aliases:
           - auth.dev.localhost
+          - cas.dev.localhost
           - www.dev.localhost
     volumes:
       - ${CONTAINER_SOCKET_PATH:-${DOCKER_SOCKET_PATH:-/var/run/docker.sock}}:/var/run/docker.sock:ro

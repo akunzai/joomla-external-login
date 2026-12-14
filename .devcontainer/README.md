@@ -10,6 +10,13 @@
 
 ## Getting Started
 
+`scripts/setup.sh` (from the repository root) walks through every step below: the
+toolchain, the container engine, the opt-in Apereo CAS, ports, the certificate, starting the
+stack, and Playwright. It saves the choices to the git-ignored `mise.local.toml` and
+`.devcontainer/.env`. `scripts/setup.sh --check` runs the same checks without prompting.
+
+By hand:
+
 ```sh
 # set up TLS certs on the host (no sudo; see Local TLS below)
 mkdir -p .secrets
@@ -33,6 +40,19 @@ podman compose -f compose.yml -f compose.debug.yml up -d
 # force re-install the Joomla extension
 ./joomla/install.sh --force
 ```
+
+## Apereo CAS (opt-in)
+
+[Apereo CAS](https://apereo.github.io/cas/), the reference CAS server, runs next to Keycloak's CAS extension under the compose profile `apereo`. The stock `apereo/cas` image is configured only by the files in [`cas/`](./cas/) and serves `https://cas.dev.localhost:8443/cas` through Traefik.
+
+```sh
+# in mise.local.toml [env], or exported: read by install.sh and the E2E suite
+export CAS_E2E_SERVERS=apereo
+podman compose --profile apereo up -d
+./joomla/install.sh
+```
+
+`install.sh` then adds an `Apereo CAS` server (CAS 3.0) and lists it last in the site login module. The `apereo` Playwright project runs only while `CAS_E2E_SERVERS` names `apereo`. Apereo CAS takes a minute or two to start and needs about 1 GB of memory.
 
 ## Local TLS
 
@@ -76,6 +96,7 @@ curl 7.85 and later resolves any name ending in `.localhost` to loopback and ign
 
 - [Joomla!](https://www.dev.localhost:8443/administrator/)
 - [Keycloak](https://auth.dev.localhost:8443)
+- [Apereo CAS](https://cas.dev.localhost:8443/cas) (opt-in)
 
 ## Running next to another stack
 
@@ -92,7 +113,7 @@ DEV_DASHBOARD_PORT=19090 # default 9090, Traefik dashboard
 
 - Keycloak imports the realm only once. To change the port of an existing stack, remove the `keycloak_data` volume, or edit the redirect URIs of the `joomla-oidc` client in the Keycloak admin console.
 - `install.sh` adds the server definitions only once. Edit the servers in Joomla, or reinstall into a fresh `joomla_data` and `mysql_data`.
-- For E2E, export the same `DEV_HTTPS_PORT` in the shell that runs `bun run --bun test`.
+- The E2E suite reads `DEV_HTTPS_PORT` from `.devcontainer/.env` unless the shell exports one.
 
 Traefik reads only the containers of its own compose project, so two stacks on one engine do not load each other's routers.
 
@@ -114,6 +135,12 @@ Traefik reads only the containers of its own compose project, so two stacks on o
 - realm: `demo`
 - Username: `test` or `test2`
 - Password: `test` or `test2`
+
+### Apereo CAS user
+
+- Username: `test`
+- Password: `test`
+- Attributes: `cn` = `Apereo Test User`, `email` = `apereo@example.org`
 
 ## Setup
 
