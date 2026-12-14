@@ -14,6 +14,14 @@ JOOMLA_VERSION=5.4.5 PHP_VERSION=8.3 docker compose -f .devcontainer/compose.yml
 docker compose -f .devcontainer/compose.yml down
 ```
 
+Opt-in Apereo CAS (compose profile `apereo`; `install.sh` and E2E follow `CAS_E2E_SERVERS`):
+
+```sh
+CAS_E2E_SERVERS=apereo docker compose -f .devcontainer/compose.yml --profile apereo up -d
+CAS_E2E_SERVERS=apereo .devcontainer/joomla/install.sh
+docker compose -f .devcontainer/compose.yml logs --tail 100 cas
+```
+
 ## Working Inside the Container
 
 ```sh
