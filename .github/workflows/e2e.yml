@@ -7,6 +7,9 @@ on:
     paths:
       - 'e2e/**'
       - '.github/workflows/e2e.yml'
+      # Image tags and CAS server configuration, so Dependabot bumps get tested
+      - '.devcontainer/compose.yml'
+      - '.devcontainer/cas/**'
   workflow_dispatch:
   # Called by release.yml so a tag is never published untested
   # (e.g. a security advisory merged from its private fork runs no PR checks).
@@ -26,6 +29,10 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Start the opt-in Apereo CAS (compose profile) and run its Playwright project.
+      CAS_E2E_SERVERS: apereo
+      COMPOSE_PROFILES: apereo
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +63,7 @@ jobs:
       - name: Pull service images
         working-directory: .devcontainer
         # Tags come from compose.yml (SSOT); only Hub services — not joomla/keycloak.
-        run: docker compose pull mysql traefik joomla-localhost-proxy
+        run: docker compose pull mysql traefik joomla-localhost-proxy cas
 
       - name: Resolve Joomla version
         id: joomla-version
@@ -171,6 +178,10 @@ jobs:
           echo ""
           echo "=== Keycloak Container Logs (last 100 lines) ==="
           docker compose logs keycloak --tail=100
+
+          echo ""
+          echo "=== Apereo CAS Container Logs (last 100 lines) ==="
+          docker compose logs cas --tail=100
 
           echo ""
           echo "=== MySQL Container Logs (last 50 lines) ==="
