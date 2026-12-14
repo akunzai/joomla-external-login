@@ -12,7 +12,7 @@ SECRETS_DIR="${1:-.secrets}"
 # Chrome and Safari reject a one-label *.localhost wildcard; *.dev.localhost has two.
 # https://datatracker.ietf.org/doc/html/rfc6761#section-6.3
 WILDCARD='*.dev.localhost'
-OPENSSL_DOMAINS="www.dev.localhost,auth.dev.localhost"
+OPENSSL_DOMAINS="www.dev.localhost,auth.dev.localhost,cas.dev.localhost"
 
 echo "=================================================="
 echo "Certificate Generation Script"
