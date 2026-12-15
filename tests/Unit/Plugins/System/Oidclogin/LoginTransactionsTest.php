@@ -49,6 +49,21 @@ class LoginTransactionsTest extends TestCase
         $this->assertSame('nonce-b', $b['nonce']);
     }
 
+    public function testEachStateRetainsItsOwnFixedCallbackDestinationAndClient(): void
+    {
+        $site = $this->data('site') + ['return' => 'https://example.test/articles', 'client' => 'site'];
+        $administrator = $this->data('administrator') + ['return' => 'https://example.test/administrator/index.php?option=com_content', 'client' => 'administrator'];
+        $stored = LoginTransactions::add(null, 'site', $site, self::NOW);
+        $stored = LoginTransactions::add($stored, 'administrator', $administrator, self::NOW);
+
+        [$transaction, $stored] = LoginTransactions::consume($stored, 'site', self::NOW + 1);
+        self::assertSame($site + ['created' => self::NOW], $transaction);
+        [$transaction, $stored] = LoginTransactions::consume($stored, 'administrator', self::NOW + 1);
+        self::assertSame($administrator + ['created' => self::NOW], $transaction);
+        [$transaction] = LoginTransactions::consume($stored, 'site', self::NOW + 2);
+        self::assertNull($transaction);
+    }
+
     public function testExpiredTransactionsAreRejected(): void
     {
         $stored = LoginTransactions::add(null, 'state-a', $this->data('a'), self::NOW);

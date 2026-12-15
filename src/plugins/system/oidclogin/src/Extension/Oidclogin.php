@@ -44,6 +44,7 @@ use Joomla\Plugin\System\Oidclogin\Claims\ClaimsResolver;
 use Joomla\Plugin\System\Oidclogin\Claims\IdTokenClaimsValidator;
 use Joomla\Plugin\System\Oidclogin\Discovery\DiscoveryValidator;
 use Joomla\Plugin\System\Oidclogin\Jwk\JwkConverter;
+use Joomla\Plugin\System\Oidclogin\Session\CallbackTarget;
 use Joomla\Plugin\System\Oidclogin\Session\LoginTransactions;
 use Joomla\Registry\Registry;
 use Lcobucci\Clock\SystemClock;
@@ -485,6 +486,18 @@ class Oidclogin extends CMSPlugin
         $verifier = is_string($transaction['verifier'] ?? null) ? $transaction['verifier'] : '';
         $redirectUri = is_string($transaction['redirect_uri'] ?? null) ? $transaction['redirect_uri'] : '';
 
+        $administrator = $app->isClient('administrator');
+
+        if (isset($transaction['client']) && $transaction['client'] !== ($administrator ? 'administrator' : 'site')) {
+            $this->log($params, 'log_login', 'system-oidclogin-login', 'Rejected OIDC callback on server ' . $serverID . ' (started on the other client)', Log::WARNING);
+
+            return;
+        }
+
+        // With a fixed callback the provider returns every login to the same URL; the page the
+        // login started from travels in the transaction instead (#327).
+        $startPage = isset($transaction['return']) ? CallbackTarget::validate((string) $transaction['return'], Uri::root(), $administrator) : null;
+
         if ($transaction !== null && !$error && ($nonce === '' || $verifier === '' || $redirectUri === '')) {
             $this->log($params, 'log_login', 'system-oidclogin-login', 'Rejected OIDC callback on server ' . $serverID . ' (incomplete login transaction)', Log::WARNING);
 
@@ -512,6 +525,12 @@ class Oidclogin extends CMSPlugin
                 'Rejected OIDC callback on server ' . $serverID . ($error ? (': ' . $error) : ' (state mismatch)'),
                 Log::WARNING
             );
+
+            // A failed or cancelled login, a silent autologin's login_required included, goes
+            // back to where it started rather than staying on the fixed callback.
+            if ($startPage !== null) {
+                $app->redirect($startPage);
+            }
 
             return;
         }
@@ -572,7 +591,7 @@ class Oidclogin extends CMSPlugin
             boolval($params->get('autologout')) ? $tokens['id_token'] : null
         );
 
-        $service = Uri::getInstance();
+        $service = $startPage !== null ? new Uri($startPage) : Uri::getInstance();
 
         foreach (self::CALLBACK_PARAMS as $var) {
             $service->delVar($var);
@@ -613,6 +632,9 @@ class Oidclogin extends CMSPlugin
 
         if (!empty($redirect) && (!$params->get('noredirect') || $return != 'index.php')) {
             $return = 'index.php?Itemid=' . $redirect;
+        } elseif ($startPage !== null) {
+            // The query-only $return above drops a SEF path; the start page keeps it.
+            $return = $startPage;
         }
 
         $input->set('option', 'com_users');
@@ -1044,12 +1066,22 @@ class Oidclogin extends CMSPlugin
 
         /** @var CMSApplication */
         $app = Factory::getApplication();
+        $data = ['nonce' => $nonce, 'verifier' => $verifier, 'redirect_uri' => $redirectUri];
+
+        if ($params->get('fixed_callback', 0)) {
+            $administrator = $app->isClient('administrator');
+            $callback = CallbackTarget::callback(Uri::root(), $administrator, (int) $serverID);
+            $data['return'] = CallbackTarget::validate($redirectUri, Uri::root(), $administrator) ?? $callback;
+            $data['client'] = $administrator ? 'administrator' : 'site';
+            $data['redirect_uri'] = $redirectUri = $callback;
+        }
+
         $transactionsKey = 'system.oidclogin.transactions.' . $serverID;
         $stored = $app->getUserState($transactionsKey);
         $app->setUserState($transactionsKey, LoginTransactions::add(
             is_string($stored) ? $stored : null,
             $state,
-            ['nonce' => $nonce, 'verifier' => $verifier, 'redirect_uri' => $redirectUri],
+            $data,
             time()
         ));
 
