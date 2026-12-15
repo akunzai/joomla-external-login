@@ -51,6 +51,19 @@ use Joomla\Registry\Registry;
 class Caslogin extends CMSPlugin
 {
     /**
+     * Query parameter that carries the session's login nonce in every service URL sent to a
+     * CAS server. CAS has no state parameter, so a ticket is otherwise bound only to a service
+     * URL anyone can choose; requiring the nonce ties the callback to the session that started
+     * the login.
+     */
+    public const NONCE_PARAM = 'cas_nonce';
+
+    /**
+     * User state key holding the session's login nonce.
+     */
+    private const NONCE_STATE = 'system.caslogin.nonce';
+
+    /**
      * @var ServerTable
      */
     protected $server;
@@ -197,6 +210,7 @@ class Caslogin extends CMSPlugin
             $model = $mvcFactory->createModel('Servers', 'Administrator', ['ignore_request' => true]);
 
             if (!$model) {
+                $this->abandonLogin($app, $service);
                 return;
             }
 
@@ -254,11 +268,13 @@ class Caslogin extends CMSPlugin
 
                     $app->setUserState('com_externallogin.server', $server->id);
                     $app->setUserState('system.caslogin.autologin.' . $server->id, 1);
-                    $app->redirect($this->getUrl($params) . '/login?service=' . urlencode($service) . '&gateway=true', 302);
+                    $gatewayService = self::withNonce((string) $service, self::sessionNonce($app));
+                    $app->redirect($this->getUrl($params) . '/login?service=' . urlencode($gatewayService) . '&gateway=true', 302);
                     break;
                 }
             }
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -278,6 +294,7 @@ class Caslogin extends CMSPlugin
                 }
             }
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -288,10 +305,28 @@ class Caslogin extends CMSPlugin
         // cuts off a retired or compromised IdP, and the server ID here comes from the request
         // (administrator) or from session state set while the server was still published (site).
         if (!$server || !$server->load($serverID) || $server->plugin != 'system.caslogin' || (int) $server->published !== 1) {
+            $this->abandonLogin($app, $service);
             return;
         }
 
         $params = $server->params;
+
+        // Refuse a ticket that comes back without this session's nonce: the login was not
+        // started from this browser session.
+        if (!self::nonceMatches($service->getVar(self::NONCE_PARAM), $app->getUserState(self::NONCE_STATE))) {
+            if ($params->get('log_login', 0)) {
+                Log::add(
+                    new ExternalloginLogEntry(
+                        'Unsuccessful login on server ' . $serverID . ', ticket not issued for this session',
+                        Log::WARNING,
+                        'system-caslogin-login'
+                    )
+                );
+            }
+
+            $this->abandonLogin($app, $service);
+            return;
+        }
 
         if ($params->get('log_login', 0)) {
             Log::add(
@@ -317,6 +352,7 @@ class Caslogin extends CMSPlugin
                 );
             }
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -351,6 +387,7 @@ class Caslogin extends CMSPlugin
                 )
             );
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -379,6 +416,7 @@ class Caslogin extends CMSPlugin
                 );
             }
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -454,9 +492,13 @@ class Caslogin extends CMSPlugin
                 )
             );
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
+        // Like the ticket, the nonce is removed from the current URI (later code reads it too), so
+        // it does not reach the post-login return URL.
+        $service->delVar(self::NONCE_PARAM);
         $query = $service->getQuery(true);
         $return = '';
 
@@ -514,6 +556,9 @@ class Caslogin extends CMSPlugin
                 $service = (string) $service;
             }
 
+            /** @var CMSApplication */
+            $app = Factory::getApplication();
+            $service = self::withNonce((string) $service, self::sessionNonce($app));
             $url = $this->getUrl($server->params) . '/login?service=' . urlencode($service);
 
             if ($server->params->get('locale')) {
@@ -527,6 +572,75 @@ class Caslogin extends CMSPlugin
                 $event->setArgument('result', $url);
             }
         }
+    }
+
+    /**
+     * Adds (or replaces) the login nonce in a service URL. An HTML-escaped URL (&amp;, as
+     * Route::_() returns it) comes back with raw separators.
+     */
+    public static function withNonce(string $service, string $nonce): string
+    {
+        $uri = new Uri($service);
+        $uri->setVar(self::NONCE_PARAM, $nonce);
+
+        return $uri->toString();
+    }
+
+    /**
+     * Whether the nonce a callback carries is the session's nonce.
+     */
+    public static function nonceMatches(mixed $given, mixed $expected): bool
+    {
+        return is_string($given) && is_string($expected) && $expected !== '' && hash_equals($expected, $given);
+    }
+
+    /**
+     * The URL without the login nonce and ticket, or null when it carries no nonce (nothing to
+     * clean up, and no redirect loop: the cleaned URL has no nonce).
+     */
+    public static function withoutLoginParams(string $url): ?string
+    {
+        $uri = new Uri($url);
+
+        if (!$uri->hasVar(self::NONCE_PARAM)) {
+            return null;
+        }
+
+        $uri->delVar(self::NONCE_PARAM);
+        $uri->delVar('ticket');
+
+        return $uri->toString();
+    }
+
+    /**
+     * Ends a request that carries the login nonce without completing a login from it (gateway
+     * return without ticket, refused or failed ticket) by redirecting to the same URL without
+     * the nonce and ticket, so the session's nonce does not stay in the address bar where it
+     * could be copied and shared.
+     */
+    private function abandonLogin(CMSApplication $app, Uri $service): void
+    {
+        $url = self::withoutLoginParams($service->toString());
+
+        if ($url !== null) {
+            $app->redirect($url, 302);
+        }
+    }
+
+    /**
+     * Returns the session's login nonce, creating it on first need. It stays the same for the
+     * session: the service ticket itself is single-use.
+     */
+    private static function sessionNonce(CMSApplication $app): string
+    {
+        $nonce = $app->getUserState(self::NONCE_STATE);
+
+        if (!is_string($nonce) || $nonce === '') {
+            $nonce = bin2hex(random_bytes(16));
+            $app->setUserState(self::NONCE_STATE, $nonce);
+        }
+
+        return $nonce;
     }
 
     /**
