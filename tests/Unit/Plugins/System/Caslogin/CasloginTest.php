@@ -351,4 +351,49 @@ class CasloginTest extends TestCase
 
         $this->assertSame($expectedGroups, $response->groups);
     }
+
+    public function testWithNonceAddsTheNonceToAPlainServiceUrl(): void
+    {
+        $this->assertSame(
+            'https://example.test/index.php?option=com_content&view=article&cas_nonce=abc123',
+            Caslogin::withNonce('https://example.test/index.php?option=com_content&view=article', 'abc123')
+        );
+    }
+
+    public function testWithNonceAddsTheNonceToAnHtmlEscapedServiceUrl(): void
+    {
+        // mod_externallogin_admin passes Route::_($uri, true), which escapes & as &amp;.
+        $this->assertSame(
+            'https://example.test/administrator/index.php?option=com_login&server=2&cas_nonce=abc123',
+            Caslogin::withNonce('https://example.test/administrator/index.php?option=com_login&amp;server=2', 'abc123')
+        );
+    }
+
+    public function testWithNonceReplacesAStaleNonce(): void
+    {
+        $this->assertSame(
+            'https://example.test/?cas_nonce=new',
+            Caslogin::withNonce('https://example.test/?cas_nonce=old', 'new')
+        );
+    }
+
+    /**
+     * @return iterable<string, array{mixed, mixed, bool}>
+     */
+    public static function nonceProvider(): iterable
+    {
+        yield 'matching' => ['0123456789abcdef', '0123456789abcdef', true];
+        yield 'mismatching' => ['0123456789abcdef', 'fedcba9876543210', false];
+        yield 'missing from request' => [null, '0123456789abcdef', false];
+        yield 'empty in request' => ['', '0123456789abcdef', false];
+        yield 'none in session' => ['0123456789abcdef', null, false];
+        yield 'both empty' => ['', '', false];
+        yield 'array in request' => [['0123456789abcdef'], '0123456789abcdef', false];
+    }
+
+    #[DataProvider('nonceProvider')]
+    public function testNonceMatches(mixed $given, mixed $expected, bool $matches): void
+    {
+        $this->assertSame($matches, Caslogin::nonceMatches($given, $expected));
+    }
 }

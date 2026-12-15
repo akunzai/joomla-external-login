@@ -2,6 +2,13 @@
 
 Release-specific steps, newest first. Upload `pkg_externallogin.zip` over the existing package, or use Joomla Update, then check the notes for every version you skipped.
 
+## 5.4.1 (CAS service URL)
+
+Every CAS login now sends a service URL with an extra `cas_nonce` query parameter, for example `https://example.org/administrator/index.php?server=1&cas_nonce=…`. Joomla accepts the returning ticket only in the browser session that started the login. It applies to every CAS server; there is no option to turn it off.
+
+- **CAS servers whose service registry matches service URLs exactly** reject these logins until the entry allows the extra parameter. Use a pattern or prefix match instead.
+- **No change is needed** where the service is already matched by a pattern, such as an Apereo CAS `serviceId` regular expression like `^https://example\.org/.*`, or a Keycloak client whose valid redirect URIs end in `*`, such as `https://example.org/*`.
+
 ## 5.4.0 (login modules under a strict script policy)
 
 The site and administrator login modules no longer use inline click handlers, so they keep working on a site that enforces `script-src 'self'`.
