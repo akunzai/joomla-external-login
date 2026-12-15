@@ -508,6 +508,19 @@ class Oidclogin extends CMSPlugin
                 Log::WARNING
             );
 
+            // Restore the original URL after failed silent authentication.
+            if (
+                $app->isClient('site')
+                && $transaction !== null
+                && ($transaction['prompt_none'] ?? '0') === '1'
+                && !$code
+                && in_array($error, ['login_required', 'interaction_required'], true)
+                && $redirectUri !== ''
+                && Uri::isInternal($redirectUri)
+            ) {
+                $app->redirect($redirectUri, 302);
+            }
+
             return;
         }
 
@@ -1043,7 +1056,12 @@ class Oidclogin extends CMSPlugin
         $app->setUserState($transactionsKey, LoginTransactions::add(
             is_string($stored) ? $stored : null,
             $state,
-            ['nonce' => $nonce, 'verifier' => $verifier, 'redirect_uri' => $redirectUri],
+            [
+                'nonce' => $nonce,
+                'verifier' => $verifier,
+                'redirect_uri' => $redirectUri,
+                'prompt_none' => $promptNone ? '1' : '0',
+            ],
             time()
         ));
 
