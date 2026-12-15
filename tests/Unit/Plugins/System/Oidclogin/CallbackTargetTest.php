@@ -38,6 +38,9 @@ class CallbackTargetTest extends TestCase
             self::ROOT . 'administrator/index.php',
             self::ROOT . 'path\\evil',
             self::ROOT . 'path%0d%0aLocation:evil',
+            self::ROOT . 'path?q=%09tab',
+            self::ROOT . 'my page',
+            'https://example.test/joomla-evil/',
             'https://example.test/elsewhere/',
         ] as $target) {
             self::assertNull(CallbackTarget::validate($target, self::ROOT, false), $target);
@@ -58,10 +61,6 @@ class CallbackTargetTest extends TestCase
     {
         self::assertSame(self::ROOT . '%E6%96%87%E7%AB%A0?search=a%26b', CallbackTarget::validate(self::ROOT . '%E6%96%87%E7%AB%A0?search=a%26b', self::ROOT, false));
         self::assertSame(self::ROOT . '文章', CallbackTarget::validate(self::ROOT . '文章', self::ROOT, false));
-    }
-
-    public function testAdministratorLoginFormReturnsToAdministratorHome(): void
-    {
-        self::assertSame(self::ROOT . 'administrator/index.php', CallbackTarget::validate(self::ROOT . 'administrator/index.php?option=com_login', self::ROOT, true));
+        self::assertSame(self::ROOT . 'my%20page?search=a%20b', CallbackTarget::validate(self::ROOT . 'my%20page?search=a%20b', self::ROOT, false));
     }
 }

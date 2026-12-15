@@ -139,6 +139,12 @@ export class ServerEditPage {
     }
   }
 
+  /** OIDC servers: send one fixed redirect_uri per client and keep the start page in the session. */
+  async setFixedCallback(enabled: boolean) {
+    await this.clickTab(/^Client$/i);
+    await this.page.locator(`input[name="jform[params][fixed_callback]"][value="${enabled ? 1 : 0}"]`).check({ force: true });
+  }
+
   /** CAS servers: validate on /p3/serviceValidate (CAS 3.0) or /serviceValidate (CAS 2.0). */
   async setCasV3(enabled: boolean) {
     await this.clickTab(/CAS parameters/i);

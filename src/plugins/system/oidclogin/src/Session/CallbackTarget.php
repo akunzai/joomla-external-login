@@ -1,5 +1,13 @@
 <?php
 
+/**
+ * @author      Charley Wu <akunzai@gmail.com>
+ * @copyright   Copyright (C) 2008-2026 Christophe Demko, Ioannis Barounis, Alexandre Gandois, Charley Wu. All rights reserved.
+ * @license     GNU General Public License, version 2. http://www.gnu.org/licenses/gpl-2.0.html
+ *
+ * @link        https://github.com/akunzai/joomla-external-login
+ */
+
 namespace Joomla\Plugin\System\Oidclogin\Session;
 
 defined('_JEXEC') or die;
@@ -7,7 +15,9 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Uri\Uri;
 
 /**
- * Joomla-generated callbacks and client-bound local destinations.
+ * The fixed callback of a client, and the validated local page a login returns to (#327).
+ *
+ * @since 5.4.0
  */
 final class CallbackTarget
 {
@@ -22,7 +32,8 @@ final class CallbackTarget
         $base = parse_url($root);
 
         if ($parts === false || $base === false || isset($parts['user']) || isset($parts['pass'])
-            || str_contains(rawurldecode($target), '\\') || preg_match('/[\x00-\x20\x7f]/', rawurldecode($target))) {
+            || str_contains(rawurldecode($target), '\\') || preg_match('/[\x00-\x20\x7f]/', $target)
+            || preg_match('/[\x00-\x1f\x7f]/', rawurldecode($target))) {
             return null;
         }
 
@@ -61,10 +72,6 @@ final class CallbackTarget
         // Route::_() may HTML-escape the administrator module's service URL.
         // Rebuild the parsed query with raw separators for the HTTP redirect.
         $query = http_build_query($uri->getQuery(true), '', '&', PHP_QUERY_RFC3986);
-
-        if ($administrator && $uri->getVar('option') === 'com_login') {
-            return $root . 'administrator/index.php';
-        }
 
         return $uri->toString(['scheme', 'host', 'port', 'path']) . ($query !== '' ? '?' . $query : '');
     }
