@@ -10,8 +10,9 @@
  * @link        https://github.com/akunzai/joomla-external-login
  */
 
+use Joomla\CMS\Application\CMSApplication;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\Uri\Uri;
 
 // No direct access to this file
 defined('_JEXEC') or die;
@@ -19,6 +20,11 @@ defined('_JEXEC') or die;
 /** @var array<int, object> $servers */
 $module ??= (object) ['id' => 0, 'showtitle' => 0, 'title' => ''];
 $servers ??= [];
+
+/** @var CMSApplication $app */
+$app = Factory::getApplication();
+$app->getDocument()->getWebAssetManager()
+    ->registerAndUseScript('com_externallogin.login', 'com_externallogin/login.js', [], ['defer' => true]);
 ?>
 <div data-external-login>
 	<div data-external-login-selector hidden>
@@ -26,22 +32,17 @@ $servers ??= [];
 		<select id="mod-server-login-<?php echo (int) $module->id; ?>" class="span">
 			<option value=""><?php echo Text::_('MOD_EXTERNALLOGIN_SITE_SELECT_OPTION'); ?></option>
 			<?php foreach ($servers as $server) : ?>
-				<?php if (preg_match('#^(?:https?://|/(?!/))[^\x00-\x20\\\\]*$#i', $server->url)) : ?>
-					<option value="<?php echo htmlspecialchars($server->url, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($server->title, ENT_QUOTES, 'UTF-8'); ?></option>
-				<?php endif; ?>
+				<option value="<?php echo htmlspecialchars($server->url, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($server->title, ENT_QUOTES, 'UTF-8'); ?></option>
 			<?php endforeach; ?>
 		</select>
 		<div class="clr"></div>
 		<button type="button" class="btn btn-primary"><?php echo htmlspecialchars(Text::_('JLOGIN'), ENT_QUOTES, 'UTF-8'); ?></button>
 	</div>
 	<div data-external-login-fallback>
-	<div><?php echo Text::_('MOD_EXTERNALLOGIN_SITE_SERVER_LABEL'); ?></div>
-	<?php foreach ($servers as $server) : ?>
-		<?php if (preg_match('#^(?:https?://|/(?!/))[^\x00-\x20\\\\]*$#i', $server->url)) : ?>
+		<div><?php echo Text::_('MOD_EXTERNALLOGIN_SITE_SERVER_LABEL'); ?></div>
+		<?php foreach ($servers as $server) : ?>
 			<a class="btn btn-primary" href="<?php echo htmlspecialchars($server->url, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($server->title, ENT_QUOTES, 'UTF-8'); ?></a>
-		<?php endif; ?>
-	<?php endforeach; ?>
+		<?php endforeach; ?>
 	</div>
 </div>
 <div class="clr"></div>
-<script src="<?php echo htmlspecialchars(Uri::root(true) . '/modules/mod_externallogin_site/js/login.js', ENT_QUOTES, 'UTF-8'); ?>" defer></script>

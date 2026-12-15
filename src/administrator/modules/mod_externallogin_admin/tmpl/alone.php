@@ -17,7 +17,7 @@ defined('_JEXEC') or die;
 
 $servers ??= [];
 
-if ($servers === [] || !preg_match('#^(?:https?://|/(?!/))[^\x00-\x20\\\\]*$#i', $servers[0]->url)) {
+if ($servers === []) {
     return;
 }
 ?>

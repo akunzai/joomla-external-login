@@ -51,6 +51,7 @@
 
 	<media destination="com_externallogin" folder="media/com_externallogin">
 		<folder>css</folder>
+		<folder>js</folder>
 	</media>
 
 	<administration>
