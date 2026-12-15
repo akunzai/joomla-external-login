@@ -17,7 +17,7 @@ defined('_JEXEC') or die;
 
 $servers ??= [];
 
-if ($servers === []) {
+if ($servers === [] || !preg_match('#^(?:https?://|/(?!/))[^\x00-\x20\\\\]*$#i', $servers[0]->url)) {
     return;
 }
 ?>
@@ -25,9 +25,9 @@ if ($servers === []) {
 <div class="control-group">
 	<div class="controls">
 		<div class="btn-group pull-left">
-			<button tabindex="3" class="btn btn-primary btn-large" onclick="document.location.href='<?php echo htmlspecialchars($servers[0]->url, ENT_QUOTES, 'UTF-8'); ?>'; return false;">
+			<a tabindex="3" class="btn btn-primary btn-large" href="<?php echo htmlspecialchars($servers[0]->url, ENT_QUOTES, 'UTF-8'); ?>">
 				<i class="icon-lock icon-white"></i> <?php echo Text::_('MOD_EXTERNALLOGIN_ADMIN_LOGIN'); ?>
-			</button>
+			</a>
 		</div>
 	</div>
 </div>

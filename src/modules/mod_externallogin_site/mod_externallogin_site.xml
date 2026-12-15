@@ -20,6 +20,7 @@
 	<files>
 		<folder module="mod_externallogin_site">services</folder>
 		<folder>language</folder>
+		<folder>js</folder>
 		<folder>src</folder>
 		<folder>tmpl</folder>
 	</files>
