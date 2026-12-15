@@ -2,6 +2,20 @@
 
 Release-specific steps, newest first. Upload `pkg_externallogin.zip` over the existing package, or use Joomla Update, then check the notes for every version you skipped.
 
+## 5.4.0 (login modules under a strict script policy)
+
+The site and administrator login modules no longer use inline click handlers, so they keep working on a site that enforces `script-src 'self'`.
+
+- With more than one server, the selector script now loads from `media/com_externallogin/js/login.js`. Without it, each server shows as its own link.
+- **Template overrides** of the modules' `alone.php` or `form.php` keep their old inline handlers until you update them from the new layouts.
+
+## 5.4.0 (fixed OIDC callback)
+
+OIDC servers have a new **Fixed login callback** option (Client tab), off by default. Servers that leave it off behave as before.
+
+- When it is on, every login on a client sends the same `redirect_uri`: the site root for site logins, and `administrator/index.php?server=SERVER_ID` under that root for administrator logins. The page the login started from is kept in the login session and restored afterwards, also after a failed or cancelled login.
+- **Register both exact URLs with the provider before you turn it on**, for example `https://example.org/` and `https://example.org/administrator/index.php?server=2`. Otherwise the provider rejects the login.
+
 ## 5.3.1 (group sync)
 
 On servers with **Auto-update** and a group mapping (OIDC **Groups claim**, CAS **Group xpath**), the groups a login grants now always replace the account's groups.
