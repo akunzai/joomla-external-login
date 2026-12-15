@@ -33,7 +33,7 @@ class ServerController extends FormController
 {
     /**
      * A server's settings grant groups to the accounts it logs in and choose which IdP they
-     * trust, so creating one needs com_users core.admin as well.
+     * trust, so creating one needs a Super User (UserManagementAccess::canConfigureServers()).
      *
      * @param array $data An array of input data
      */
@@ -43,7 +43,7 @@ class ServerController extends FormController
     }
 
     /**
-     * Editing a server needs com_users core.admin as well; see allowAdd().
+     * Editing a server needs a Super User as well; see allowAdd().
      *
      * @param array $data An array of input data
      * @param string $key The name of the key for the primary key

@@ -95,3 +95,76 @@ test.describe('External Login delegated to a Manager', () => {
     await expect(page.locator('table tbody tr').filter({ hasText: `${intruder}@example.com` })).toHaveCount(0);
   });
 });
+
+// Joomla's default Administrator group holds core.admin on com_users, but it is kept from becoming
+// a Super User. A server decides which identity logs in to its bound accounts and which groups they
+// get, so only a Super User may configure one.
+const ADMINISTRATOR_USERNAME = 'el-administrator';
+const ADMINISTRATOR_PASSWORD = 'AdministratorP@ssw0rd1';
+
+test.describe('External Login servers and the default Administrator group', () => {
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(60_000);
+    const page = await browser.newPage();
+    await login(page, ADMIN_USERNAME, ADMIN_PASSWORD);
+
+    // Create the Administrator account once per stack; no permission is changed.
+    await page.goto(`/administrator/index.php?option=com_users&view=users&filter[search]=${ADMINISTRATOR_USERNAME}`);
+    if (!(await page.locator('table tbody tr').filter({ hasText: ADMINISTRATOR_USERNAME }).count())) {
+      await page.goto('/administrator/index.php?option=com_users&task=user.add');
+      await page.locator('#jform_name').fill('External Login Administrator');
+      await page.locator('#jform_username').fill(ADMINISTRATOR_USERNAME);
+      await page.locator('#jform_password').fill(ADMINISTRATOR_PASSWORD);
+      await page.locator('#jform_password2').fill(ADMINISTRATOR_PASSWORD);
+      await page.locator('#jform_email').fill('el-administrator@example.com');
+      await page.getByRole('tab', { name: 'Assigned User Groups' }).click();
+      await page.getByRole('checkbox', { name: /^⋮ – Administrator$/ }).check();
+      await page.getByRole('button', { name: 'Save & Close' }).click();
+      await expect(page.locator('joomla-alert[type="success"], .alert-success').first()).toBeVisible();
+    }
+
+    await page.close();
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await login(page, ADMINISTRATOR_USERNAME, ADMINISTRATOR_PASSWORD);
+  });
+
+  test('can open the servers list', async ({ page }) => {
+    await page.goto('/administrator/index.php?option=com_externallogin&view=servers');
+
+    await expect(page.locator('table tbody tr').first()).toBeVisible();
+  });
+
+  test('cannot edit a server', async ({ page }) => {
+    await page.goto('/administrator/index.php?option=com_externallogin&task=server.edit&id=1');
+
+    await expect(page).toHaveURL(/view=servers/);
+    await expect(page.locator('joomla-alert[type="danger"], .alert-danger').first()).toBeVisible();
+    await expect(page.locator('#jform_title')).toHaveCount(0);
+  });
+
+  test('cannot save a server by posting the form directly', async ({ page }) => {
+    // What an attacker would send: the edit form's fields, posted straight to server.apply.
+    await page.goto('/administrator/index.php?option=com_externallogin&view=servers');
+    const token = await page.evaluate(() => (window as unknown as { Joomla: { getOptions: (key: string) => string } }).Joomla.getOptions('csrf.token'));
+    const title = `Hijacked ${Date.now()}`;
+    const response = await page.request.post('/administrator/index.php?option=com_externallogin&task=server.apply&id=1', {
+      form: { 'jform[id]': '1', 'jform[title]': title, [token]: '1' },
+    });
+    expect(response.url()).not.toContain('layout=edit');
+
+    await page.goto('/administrator/index.php?option=com_externallogin&view=servers');
+    await expect(page.locator('table tbody').getByText(title)).toHaveCount(0);
+  });
+
+  test('cannot unpublish a server', async ({ page }) => {
+    await page.goto('/administrator/index.php?option=com_externallogin&view=servers');
+    const row = page.locator('table tbody tr').first();
+    await row.locator('input[type="checkbox"]').check();
+    await page.getByRole('button', { name: 'Unpublish' }).click();
+
+    await expect(page.getByText(/not permitted|don't have permission/i).first()).toBeVisible();
+    await expect(row.locator('.icon-publish, .icon-check').first()).toBeVisible();
+  });
+});

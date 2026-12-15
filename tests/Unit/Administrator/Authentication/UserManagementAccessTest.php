@@ -60,7 +60,17 @@ class UserManagementAccessTest extends TestCase
 
         $this->assertTrue($access->canEditAccounts());
         $this->assertFalse($access->canConfigureServers());
-        $this->assertTrue($this->access(['core.admin@com_users'])->canConfigureServers());
+    }
+
+    public function testOnlyASuperUserConfiguresServers(): void
+    {
+        // A server decides which identity logs in to its bound accounts and which groups they get,
+        // so configuring one is as powerful as being a Super User. The default Administrator group
+        // holds core.admin on com_users but must not cross that line.
+        $administrator = $this->access(['core.manage@com_users', 'core.edit@com_users', 'core.admin@com_users']);
+
+        $this->assertFalse($administrator->canConfigureServers());
+        $this->assertTrue($this->access(['core.admin@root.1'])->canConfigureServers());
     }
 
     public static function actors(): array

@@ -2,6 +2,13 @@
 
 Release-specific steps, newest first. Upload `pkg_externallogin.zip` over the existing package, or use Joomla Update, then check the notes for every version you skipped.
 
+## 5.4.2 (server settings need a Super User)
+
+Only Super Users can create, edit, delete, publish or unpublish External Login servers. Before, `core.admin` on Users was enough, and Joomla's default Administrator group holds it. A server decides which identity logs in to the accounts bound to it and which groups they get, Super Users included, so changing one is as powerful as being a Super User.
+
+- **Administrators who maintained servers** can still open the list but must ask a Super User to change a server.
+- Binding and unbinding accounts and the CSV import are unchanged: they still follow the Users permissions.
+
 ## 5.4.2 (usernames must match the account)
 
 When a server binds accounts by username, the username the login server sends must now equal the Joomla account's username, apart from letter case. Before, the database comparison also ignored accents and trailing spaces, so `évé`, or `eve` followed by a space, reached the account `eve`. Such a login is now refused with a message and an always-on warning in the External Login log.
