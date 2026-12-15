@@ -210,6 +210,7 @@ class Caslogin extends CMSPlugin
             $model = $mvcFactory->createModel('Servers', 'Administrator', ['ignore_request' => true]);
 
             if (!$model) {
+                $this->abandonLogin($app, $service);
                 return;
             }
 
@@ -273,6 +274,7 @@ class Caslogin extends CMSPlugin
                 }
             }
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -292,6 +294,7 @@ class Caslogin extends CMSPlugin
                 }
             }
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -302,6 +305,7 @@ class Caslogin extends CMSPlugin
         // cuts off a retired or compromised IdP, and the server ID here comes from the request
         // (administrator) or from session state set while the server was still published (site).
         if (!$server || !$server->load($serverID) || $server->plugin != 'system.caslogin' || (int) $server->published !== 1) {
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -320,6 +324,7 @@ class Caslogin extends CMSPlugin
                 );
             }
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -347,6 +352,7 @@ class Caslogin extends CMSPlugin
                 );
             }
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -381,6 +387,7 @@ class Caslogin extends CMSPlugin
                 )
             );
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -409,6 +416,7 @@ class Caslogin extends CMSPlugin
                 );
             }
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -484,6 +492,7 @@ class Caslogin extends CMSPlugin
                 )
             );
 
+            $this->abandonLogin($app, $service);
             return;
         }
 
@@ -583,6 +592,39 @@ class Caslogin extends CMSPlugin
     public static function nonceMatches(mixed $given, mixed $expected): bool
     {
         return is_string($given) && is_string($expected) && $expected !== '' && hash_equals($expected, $given);
+    }
+
+    /**
+     * The URL without the login nonce and ticket, or null when it carries no nonce (nothing to
+     * clean up, and no redirect loop: the cleaned URL has no nonce).
+     */
+    public static function withoutLoginParams(string $url): ?string
+    {
+        $uri = new Uri($url);
+
+        if (!$uri->hasVar(self::NONCE_PARAM)) {
+            return null;
+        }
+
+        $uri->delVar(self::NONCE_PARAM);
+        $uri->delVar('ticket');
+
+        return $uri->toString();
+    }
+
+    /**
+     * Ends a request that carries the login nonce without completing a login from it (gateway
+     * return without ticket, refused or failed ticket) by redirecting to the same URL without
+     * the nonce and ticket, so the session's nonce does not stay in the address bar where it
+     * could be copied and shared.
+     */
+    private function abandonLogin(CMSApplication $app, Uri $service): void
+    {
+        $url = self::withoutLoginParams($service->toString());
+
+        if ($url !== null) {
+            $app->redirect($url, 302);
+        }
     }
 
     /**

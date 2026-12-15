@@ -396,4 +396,28 @@ class CasloginTest extends TestCase
     {
         $this->assertSame($matches, Caslogin::nonceMatches($given, $expected));
     }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function abandonedCallbackProvider(): iterable
+    {
+        yield 'gateway return without ticket' => [
+            'https://example.test/index.php?option=com_content&cas_nonce=abc123',
+            'https://example.test/index.php?option=com_content',
+        ];
+        yield 'refused ticket' => [
+            'https://example.test/administrator/index.php?server=2&cas_nonce=abc123&ticket=ST-1',
+            'https://example.test/administrator/index.php?server=2',
+        ];
+        yield 'nonce only' => ['https://example.test/?cas_nonce=abc123', 'https://example.test/'];
+        yield 'no nonce: nothing to clean' => ['https://example.test/?ticket=ST-1', null];
+        yield 'plain page' => ['https://example.test/index.php?option=com_content', null];
+    }
+
+    #[DataProvider('abandonedCallbackProvider')]
+    public function testWithoutLoginParamsDropsNonceAndTicketOnlyWhenTheNonceIsPresent(string $url, ?string $expected): void
+    {
+        $this->assertSame($expected, Caslogin::withoutLoginParams($url));
+    }
 }

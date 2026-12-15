@@ -98,10 +98,24 @@ test.describe('CAS login bound to the session that started it', () => {
       const ticketUrl = await captureTicketUrl(starterPage);
       expect(new URL(ticketUrl).pathname).toMatch(/\/administrator\//);
 
+      // The other session has a login nonce of its own, so the ticket is refused for a nonce
+      // mismatch rather than a missing nonce.
       const otherPage = await other.newPage();
+      await new AdminLoginPage(otherPage).goto();
+      const otherLoginUrl = await otherPage
+        .locator('#external-login select option', { hasText: CAS_SERVER_TITLE })
+        .getAttribute('value');
+      const otherService = new URL(new URL(otherLoginUrl!).searchParams.get('service')!);
+      const otherNonce = otherService.searchParams.get('cas_nonce');
+      expect(otherNonce).toBeTruthy();
+      expect(otherNonce).not.toBe(new URL(ticketUrl).searchParams.get('cas_nonce'));
+
       await otherPage.goto(ticketUrl);
       await expect(otherPage.locator('#form-login')).toBeVisible();
       await expect(otherPage.locator('.com-cpanel')).toHaveCount(0);
+      // The refused callback does not leave the nonce (or the ticket) in the address bar.
+      expect(new URL(otherPage.url()).searchParams.has('cas_nonce')).toBe(false);
+      expect(new URL(otherPage.url()).searchParams.has('ticket')).toBe(false);
 
       // The refused ticket was never redeemed: the session that started the login completes it.
       await starterPage.goto(ticketUrl);
@@ -135,6 +149,8 @@ test.describe('CAS login bound to the session that started it', () => {
       await otherPage.goto(ticketUrl);
       await expect(otherHome.externalLoginButton).toBeVisible();
       await expect(otherHome.logoutButton).toBeHidden();
+      expect(new URL(otherPage.url()).searchParams.has('cas_nonce')).toBe(false);
+      expect(new URL(otherPage.url()).searchParams.has('ticket')).toBe(false);
 
       await starterPage.goto(ticketUrl);
       await expect(starterHome.logoutButton).toBeVisible();
@@ -143,5 +159,22 @@ test.describe('CAS login bound to the session that started it', () => {
       await starter.close();
       await other.close();
     }
+  });
+
+  // What a CAS gateway login (autologin) does when the visitor has no CAS session: the server
+  // sends the browser back to the service URL without a ticket. (Not driven through autologin
+  // here: Keycloak answers the CAS base URL that the autologin liveness check requests with 405,
+  // so autologin never starts against it.)
+  test('a return without a ticket does not leave the nonce in the address bar', async ({ siteHomePage, page }) => {
+    await siteHomePage.goto();
+    await siteHomePage.clickExternalLogin(CAS_SERVER_TITLE);
+    await new KeycloakLoginPage(page).waitForKeycloakPage();
+    const service = new URL(page.url()).searchParams.get('service');
+    expect(new URL(service!).searchParams.has('cas_nonce')).toBe(true);
+
+    await page.goto(service!);
+
+    await expect(siteHomePage.externalLoginButton).toBeVisible();
+    expect(new URL(page.url()).searchParams.has('cas_nonce')).toBe(false);
   });
 });
