@@ -87,11 +87,14 @@ final class UserManagementAccess
     }
 
     /**
-     * Create or edit a server: its settings grant groups to the accounts it logs in.
+     * Create, edit, delete or publish a server. Its settings decide which identity logs in to the
+     * accounts bound to it (CAS URL, issuer, username claim) and which groups those accounts get
+     * (group mapping), Super Users included, so only a Super User may change them. Joomla's
+     * default Administrator group holds core.admin on com_users, which is not enough.
      */
     public function canConfigureServers(): bool
     {
-        return ($this->actorAuthorise)('core.admin', 'com_users');
+        return $this->isSuperUser();
     }
 
     public function isSuperUser(): bool
