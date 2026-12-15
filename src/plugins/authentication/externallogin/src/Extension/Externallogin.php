@@ -25,7 +25,6 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\User\UserFactoryInterface;
-use Joomla\CMS\User\UserHelper;
 use Joomla\Component\Externallogin\Administrator\Authentication\ExternalAuthenticationResponse;
 use Joomla\Component\Externallogin\Administrator\Authentication\SubjectBinding;
 use Joomla\Component\Externallogin\Administrator\Authentication\SubjectMatchOutcome;
@@ -103,7 +102,8 @@ class Externallogin extends CMSPlugin
             /** @var Registry */
             $params = $response->server->params;
             $serverId = intval($response->server->id);
-            $userId = intval(UserHelper::getUserId($response->username));
+            $account = $this->findAccountByUsername((string) $response->username);
+            $userId = $account['id'];
 
             // Subject mode (OIDC only, ADR 0002): the verified issuer + subject choose the
             // account, and the username claim only names it.
@@ -123,6 +123,12 @@ class Externallogin extends CMSPlugin
                 $userId = $subjectMatch->userId;
             }
 
+            // The lookup uses the database collation, which ignores case, accents and trailing
+            // spaces: an account it finds by username is only the claim's account when the two
+            // differ at most in case. Not when the subject already chose the account.
+            $usernameDiffers = $userId !== 0
+                && !($subjectMatch !== null && $subjectMatch->outcome === SubjectMatchOutcome::Bound)
+                && !self::isSameUsername($account['username'], (string) $response->username);
             $isUserNotFound = $userId === 0;
             $isUserBlocked = $this->isUserBlocked($params, $response->username, $response->email);
 
@@ -155,6 +161,22 @@ class Externallogin extends CMSPlugin
                 );
                 Factory::getApplication()->enqueueMessage(
                     Text::_('PLG_AUTHENTICATION_EXTERNALLOGIN_SUBJECT_MISMATCH'),
+                    'error'
+                );
+                $this->userLoginFail($response, $params->get('not_activated_redirect_menuitem'), Authentication::STATUS_DENIED);
+            } elseif ($usernameDiffers) {
+                // Always logged, like a subject mismatch: another identity may be reaching for
+                // this account.
+                Log::add(
+                    new ExternalloginLogEntry(
+                        'User "' . $response->username . '" is trying to login on server ' . $serverId
+                            . ' as user ' . $userId . ', whose username differs by more than case',
+                        Log::WARNING,
+                        'authentication-externallogin-activation'
+                    )
+                );
+                Factory::getApplication()->enqueueMessage(
+                    Text::_('PLG_AUTHENTICATION_EXTERNALLOGIN_USERNAME_MISMATCH'),
                     'error'
                 );
                 $this->userLoginFail($response, $params->get('not_activated_redirect_menuitem'), Authentication::STATUS_DENIED);
@@ -545,6 +567,37 @@ class Externallogin extends CMSPlugin
     /**
      * @return array{server_id: int, issuer: ?string, subject: ?string}|null
      */
+    /**
+     * Whether a stored username and a username claim name the same account: equal except for
+     * letter case, which identity providers such as Keycloak and Active Directory ignore.
+     */
+    public static function isSameUsername(string $stored, string $claimed): bool
+    {
+        return mb_strtolower($stored, 'UTF-8') === mb_strtolower($claimed, 'UTF-8');
+    }
+
+    /**
+     * Find the account the database matches to a username, with its stored username.
+     *
+     * @return array{id: int, username: string} id 0 when there is none
+     */
+    private function findAccountByUsername(string $username): array
+    {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db->getQuery(true)
+            ->select($db->quoteName(['id', 'username']))
+            ->from($db->quoteName('#__users'))
+            ->where($db->quoteName('username') . ' = :username')
+            ->bind(':username', $username);
+        $db->setQuery($query, 0, 1);
+        $row = $db->loadAssoc();
+
+        return [
+            'id' => (int) ($row['id'] ?? 0),
+            'username' => (string) ($row['username'] ?? ''),
+        ];
+    }
+
     private function getBinding(int $userId): ?array
     {
         if ($userId === 0) {

@@ -2,6 +2,13 @@
 
 Release-specific steps, newest first. Upload `pkg_externallogin.zip` over the existing package, or use Joomla Update, then check the notes for every version you skipped.
 
+## 5.4.2 (usernames must match the account)
+
+When a server binds accounts by username, the username the login server sends must now equal the Joomla account's username, apart from letter case. Before, the database comparison also ignored accents and trailing spaces, so `évé` or `eve ` reached the account `eve`. Such a login is now refused with a message and an always-on warning in the External Login log.
+
+- **No change for case:** `Bob` still reaches `bob`.
+- **Accounts whose Joomla username differs from the login server's in more than case** (for example an accent added on one side) must be renamed in Joomla to match before their next login.
+
 ## 5.4.1 (CAS service URL)
 
 Every CAS login now sends a service URL with an extra `cas_nonce` query parameter, for example `https://example.org/administrator/index.php?server=1&cas_nonce=…`. Joomla accepts the returning ticket only in the browser session that started the login. It applies to every CAS server; there is no option to turn it off.

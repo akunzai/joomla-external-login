@@ -18,6 +18,7 @@ use Joomla\Event\Event;
 use Joomla\Plugin\Authentication\Externallogin\Extension\Externallogin;
 use Joomla\Registry\Registry;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -252,7 +253,8 @@ class ExternalloginTest extends TestCase
         $database->method('getQuery')->willReturn($this->createMockQuery());
         $database->method('createQuery')->willReturn($this->createMockQuery());
         // An existing user (id 42) bound to this very server (id 1).
-        $database->method('loadResult')->willReturnOnConsecutiveCalls(42, 1);
+        $database->method('loadAssoc')->willReturn(['id' => 42, 'username' => 'bob']);
+        $database->method('loadResult')->willReturn(1);
         $this->bindDatabase($database);
 
         $plugin = $this->createPlugin();
@@ -286,10 +288,11 @@ class ExternalloginTest extends TestCase
         $database = $this->createMock(DatabaseInterface::class);
         $database->method('getQuery')->willReturn($this->createMockQuery());
         $database->method('createQuery')->willReturn($this->createMockQuery());
-        // First loadResult() call resolves the username to an existing user id; the second
-        // resolves that user's #__externallogin_users.server_id, which must match $server->id
-        // for the login to be allowed through.
-        $database->method('loadResult')->willReturnOnConsecutiveCalls(42, 1);
+        // loadAssoc() resolves the username to an existing account; loadResult() resolves that
+        // user's #__externallogin_users.server_id, which must match $server->id for the login
+        // to be allowed through.
+        $database->method('loadAssoc')->willReturn(['id' => 42, 'username' => 'bob']);
+        $database->method('loadResult')->willReturn(1);
         $this->bindDatabase($database);
 
         $plugin = $this->createPlugin();
@@ -314,6 +317,47 @@ class ExternalloginTest extends TestCase
      * matching username on an unrelated server hijack — or, with autoupdate on, silently
      * overwrite the profile of — an account bound to a different server.
      */
+    /**
+     * The database collation of #__users.username ignores case, accents and trailing spaces, so
+     * the lookup finds an account for usernames that only resemble the claim.
+     *
+     * @return array<string, array{string, string, bool}>
+     */
+    public static function usernamesFoundByTheLookup(): array
+    {
+        return [
+            'exact' => ['eve', 'eve', true],
+            'case only' => ['Eve', 'eve', true],
+            'upper case claim' => ['eve', 'EVE', true],
+            'accent' => ['évé', 'eve', false],
+            'trailing space' => ['eve', 'eve ', false],
+        ];
+    }
+
+    #[DataProvider('usernamesFoundByTheLookup')]
+    public function testAnAccountFoundByUsernameMustMatchTheClaimExceptForCase(string $stored, string $claimed, bool $allowed): void
+    {
+        $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
+            'regex_user' => '.*',
+            'regex_email' => '.*',
+        ])];
+        $this->bindDispatcherWithProtocolPlugin($server, $claimed, 'eve@example.com');
+
+        $database = $this->createMock(DatabaseInterface::class);
+        $database->method('getQuery')->willReturn($this->createMockQuery());
+        $database->method('createQuery')->willReturn($this->createMockQuery());
+        $database->method('loadAssoc')->willReturn(['id' => 42, 'username' => $stored]);
+        $database->method('loadResult')->willReturn(1); // bound to server 1
+        $this->bindDatabase($database);
+
+        $event = $this->dispatch($this->createPlugin());
+
+        $this->assertSame(
+            $allowed ? Authentication::STATUS_SUCCESS : Authentication::STATUS_DENIED,
+            $event->getAuthenticationResponse()->status
+        );
+    }
+
     public function testExistingUserLinkedToDifferentServerIsDeniedWithAutoupdateOn(): void
     {
         $server = (object) ['id' => 1, 'published' => 1, 'params' => new Registry([
@@ -327,7 +371,8 @@ class ExternalloginTest extends TestCase
         $database->method('getQuery')->willReturn($this->createMockQuery());
         $database->method('createQuery')->willReturn($this->createMockQuery());
         // Existing user id 42, bound to server 99 — not server 1, which is authenticating now.
-        $database->method('loadResult')->willReturnOnConsecutiveCalls(42, 99);
+        $database->method('loadAssoc')->willReturn(['id' => 42, 'username' => 'eve']);
+        $database->method('loadResult')->willReturn(99);
         $this->bindDatabase($database);
 
         $plugin = $this->createPlugin();
@@ -349,7 +394,8 @@ class ExternalloginTest extends TestCase
         $database->method('getQuery')->willReturn($this->createMockQuery());
         $database->method('createQuery')->willReturn($this->createMockQuery());
         // Existing user id 42, bound to server 99 — not server 1, which is authenticating now.
-        $database->method('loadResult')->willReturnOnConsecutiveCalls(42, 99);
+        $database->method('loadAssoc')->willReturn(['id' => 42, 'username' => 'eve']);
+        $database->method('loadResult')->willReturn(99);
         $this->bindDatabase($database);
 
         $plugin = $this->createPlugin();
@@ -376,7 +422,8 @@ class ExternalloginTest extends TestCase
         $database->method('getQuery')->willReturn($this->createMockQuery());
         $database->method('createQuery')->willReturn($this->createMockQuery());
         // Existing user id 42, but no #__externallogin_users row at all.
-        $database->method('loadResult')->willReturnOnConsecutiveCalls(42, null);
+        $database->method('loadAssoc')->willReturn(['id' => 42, 'username' => 'frank']);
+        $database->method('loadResult')->willReturn(null);
         $this->bindDatabase($database);
 
         $plugin = $this->createPlugin();
@@ -407,9 +454,10 @@ class ExternalloginTest extends TestCase
         $database = $this->createMock(DatabaseInterface::class);
         $database->method('getQuery')->willReturn($query);
         $database->method('createQuery')->willReturn($query);
-        // First loadResult() call resolves the username to an existing user id; the second
-        // resolves that user's #__externallogin_users.server_id, matching $server->id.
-        $database->method('loadResult')->willReturnOnConsecutiveCalls(42, 1);
+        // loadAssoc() resolves the username to an existing account; loadResult() resolves that
+        // user's #__externallogin_users.server_id, matching $server->id.
+        $database->method('loadAssoc')->willReturn(['id' => 42, 'username' => 'carol']);
+        $database->method('loadResult')->willReturn(1);
         // updateUser() issues exactly one DELETE + one INSERT against #__user_usergroup_map per
         // invocation. onUserAuthenticate() is the ONLY place this logic runs (onUserAuthorisation
         // was removed as dead code — see class docblock note), so a single onUserAuthenticate
@@ -466,7 +514,8 @@ class ExternalloginTest extends TestCase
         $database = $this->createMock(DatabaseInterface::class);
         $database->method('getQuery')->willReturn($query);
         $database->method('createQuery')->willReturn($query);
-        $database->method('loadResult')->willReturnOnConsecutiveCalls(42, 1);
+        $database->method('loadAssoc')->willReturn(['id' => 42, 'username' => 'carol']);
+        $database->method('loadResult')->willReturn(1);
         $database->method('execute')->willReturnCallback(function () use ($recorded) {
             $recorded->executes++;
 
