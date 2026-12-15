@@ -9,6 +9,12 @@ Every CAS login now sends a service URL with an extra `cas_nonce` query paramete
 - **CAS servers whose service registry matches service URLs exactly** reject these logins until the entry allows the extra parameter. Use a pattern or prefix match instead.
 - **No change is needed** where the service is already matched by a pattern, such as an Apereo CAS `serviceId` regular expression like `^https://example\.org/.*`, or a Keycloak client whose valid redirect URIs end in `*`, such as `https://example.org/*`.
 
+## 5.4.1 (CAS autologin)
+
+The CAS **Autologin** option now works with CAS servers that answer their base URL with a 4xx status, such as Keycloak's CAS protocol (405). Before, such a server always looked down and the option had no effect. Any answer below 500 now counts as up.
+
+- **A Keycloak-backed CAS server that already had Autologin on** starts sending guests through the CAS gateway after the upgrade. Turn the option off if that is not wanted.
+
 ## 5.4.0 (login modules under a strict script policy)
 
 The site and administrator login modules no longer use inline click handlers, so they keep working on a site that enforces `script-src 'self'`.
