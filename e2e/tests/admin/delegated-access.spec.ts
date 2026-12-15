@@ -144,6 +144,20 @@ test.describe('External Login servers and the default Administrator group', () =
     await expect(page.locator('#jform_title')).toHaveCount(0);
   });
 
+  test('cannot save a server by posting the form directly', async ({ page }) => {
+    // What an attacker would send: the edit form's fields, posted straight to server.apply.
+    await page.goto('/administrator/index.php?option=com_externallogin&view=servers');
+    const token = await page.evaluate(() => (window as unknown as { Joomla: { getOptions: (key: string) => string } }).Joomla.getOptions('csrf.token'));
+    const title = `Hijacked ${Date.now()}`;
+    const response = await page.request.post('/administrator/index.php?option=com_externallogin&task=server.apply&id=1', {
+      form: { 'jform[id]': '1', 'jform[title]': title, [token]: '1' },
+    });
+    expect(response.url()).not.toContain('layout=edit');
+
+    await page.goto('/administrator/index.php?option=com_externallogin&view=servers');
+    await expect(page.locator('table tbody').getByText(title)).toHaveCount(0);
+  });
+
   test('cannot unpublish a server', async ({ page }) => {
     await page.goto('/administrator/index.php?option=com_externallogin&view=servers');
     const row = page.locator('table tbody tr').first();
