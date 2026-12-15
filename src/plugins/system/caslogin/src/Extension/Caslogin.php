@@ -229,7 +229,7 @@ class Caslogin extends CMSPlugin
                 if (boolval($params->get('autologin')) && !$app->getUserState('system.caslogin.autologin.' . $server->id)) {
                     $alive = ExternalloginHelper::isServerAlive(
                         'cas.' . $server->id . '.' . $this->getUrl($params),
-                        fn (): bool => !empty($this->verifyServerIsAlive($params))
+                        fn (): bool => $this->verifyServerIsAlive($params)
                     );
 
                     if (!$alive) {
@@ -988,13 +988,12 @@ class Caslogin extends CMSPlugin
     }
 
     /**
-     * Verify server availability.
+     * Verify server availability: whether the server answers at all, not whether the base URL
+     * returns a page.
      *
      * @param Registry $params
-     *
-     * @return string|false
      */
-    private function verifyServerIsAlive($params)
+    private function verifyServerIsAlive($params): bool
     {
         $options = [];
         $certificateFile = $params->get('certificate_file', '');
@@ -1008,8 +1007,10 @@ class Caslogin extends CMSPlugin
             $timeout = (int) $params->get('timeout', 10);
             $response = $http->get($this->getUrl($params), [], $timeout);
 
-            if ($response->getStatusCode() >= 200 && $response->getStatusCode() < 400) {
-                return (string) $response->getBody();
+            // Any answer below 500 means the server is up. Keycloak's CAS protocol answers its
+            // base URL with 405 Method Not Allowed, which is not a sign of an outage (#334).
+            if ($response->getStatusCode() < 500) {
+                return true;
             }
         } catch (\Throwable $e) {
             if ($params->get('log_verify', 0)) {
