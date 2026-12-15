@@ -118,8 +118,10 @@ from the internet `(assumed)`. Only `src/` ships; `tests/`, `e2e/`, `.devcontain
   - I5 A callback is accepted only for a published `system.oidclogin` server. Enforced:
     `src/plugins/system/oidclogin/src/Extension/Oidclogin.php` `onAfterInitialise`.
   - I6 A callback must match a stored login transaction (state), which is consumed once and carries the
-    nonce, PKCE verifier and redirect URI. Enforced: `src/plugins/system/oidclogin/src/Session/LoginTransactions.php`
-    `consume`; `Oidclogin.php` `buildAuthorizationUrl`.
+    nonce, PKCE verifier and redirect URI, and with a fixed callback also the client and the start page.
+    A callback on the other client than the transaction's is rejected. Enforced:
+    `src/plugins/system/oidclogin/src/Session/LoginTransactions.php` `consume`; `Oidclogin.php`
+    `buildAuthorizationUrl`, `onAfterInitialise`.
   - I7 The ID token is signed with RS256/384/512 by a JWKS key and has the configured issuer, the client ID
     as audience, a valid time window and the stored nonce. Enforced: `Oidclogin.php` `verifyIdToken`,
     `getSigner`; `src/plugins/system/oidclogin/src/Claims/IdTokenClaimsValidator.php` `validate`.
@@ -134,7 +136,16 @@ from the internet `(assumed)`. Only `src/` ships; `tests/`, `e2e/`, `.devcontain
     Enforced: `Oidclogin.php` `onExternalLogin`.
   - I11 The client secret is never rendered back into the server form. Enforced:
     `src/plugins/system/oidclogin/src/Field/SecretField.php` `getLayoutData`.
-- sinks: the identity and claims handed to the bridge (S3); outbound HTTP to the provider; session state.
+  - I27 With a fixed callback, the browser is sent only to the start page of a consumed transaction, after
+    or instead of the login, and only when that page has the site's scheme, host and port, lies under the
+    installation path, belongs to the callback's client, and has no credentials, traversal, encoded
+    separator or control character. A forged or stale state redirects nowhere. Enforced:
+    `src/plugins/system/oidclogin/src/Session/CallbackTarget.php` `validate`; `Oidclogin.php`
+    `onAfterInitialise`.
+  - I28 A redirect URI never carries a previous provider response (`code`, `state`, `error`,
+    `error_description`, `session_state`, `iss`). Enforced: `Oidclogin.php` `withoutCallbackParams`.
+- sinks: the identity and claims handed to the bridge (S3); outbound HTTP to the provider; session state;
+  redirects issued to the browser.
 
 ### S3 Account matching, provisioning and group sync (bridge)
 
@@ -185,7 +196,8 @@ from the internet `(assumed)`. Only `src/` ships; `tests/`, `e2e/`, `.devcontain
 
 ### S6 Site component and login module
 
-- paths: `src/components/com_externallogin/**`, `src/modules/mod_externallogin_site/**`
+- paths: `src/components/com_externallogin/**`, `src/modules/mod_externallogin_site/**`,
+  `src/media/com_externallogin/js/**` (also loaded by the administrator module in S4)
 - reached by: P1
 - input: `server`, `redirect` and `noredirect` parameters.
 - invariants:
@@ -193,6 +205,11 @@ from the internet `(assumed)`. Only `src/` ships; `tests/`, `e2e/`, `.devcontain
     `src/components/com_externallogin/src/Model/LoginModel.php` `getListQuery`.
   - I23 A `redirect` value that is not internal to the site is replaced by the configured default.
     Enforced: `src/components/com_externallogin/src/Model/ServerModel.php` `getItem` (`Uri::isInternal`).
+  - I29 The site and administrator login modules run no inline script, so they work under a
+    `script-src 'self'` policy, and escape every server title and login URL they render. The URLs are not
+    filtered: they come from `Route::_()` and the login plugins' `onGetLoginUrl`, which is code the site
+    operator (P6) installed. Enforced: `src/modules/mod_externallogin_site/tmpl/*.php`,
+    `src/administrator/modules/mod_externallogin_admin/tmpl/*.php`, `src/media/com_externallogin/js/login.js`.
 - sinks: redirects issued to the browser.
 
 ### S7 Build, release and update workflows
