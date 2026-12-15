@@ -280,4 +280,40 @@ test.describe('SSO with Keycloak', () => {
       await serverEditPage.save();
     }
   });
+
+  // #334: Keycloak answers the CAS base URL with 405, which the reachability check used to
+  // read as "server down", so autologin never sent a guest through the CAS gateway.
+  test('should send a guest through the CAS gateway when autologin is enabled', async ({
+    serverEditPage,
+    authenticatedAdminPage,
+    browser,
+  }) => {
+    void authenticatedAdminPage;
+    const CAS_SERVER_ID = 1;
+    await serverEditPage.goto(CAS_SERVER_ID);
+    await serverEditPage.setAutologin(true);
+    await serverEditPage.save();
+
+    const guestContext = await browser.newContext({ ignoreHTTPSErrors: true });
+    const guestPage = await guestContext.newPage();
+
+    try {
+      const gatewayRequest = guestPage.waitForRequest(
+        (request) => request.url().includes('/protocol/cas/login') && request.url().includes('gateway=true'),
+        { timeout: 15000 },
+      );
+      await guestPage.goto('/', { waitUntil: 'commit' });
+      await gatewayRequest;
+
+      // No Keycloak session: the gateway returns without a ticket and the guest stays a guest,
+      // on a URL that no longer carries the login nonce.
+      await guestPage.waitForURL((url) => url.hostname === 'www.dev.localhost' && !url.searchParams.has('cas_nonce'), { timeout: 15000 });
+      await expect(guestPage.locator('.externallogin').getByText(/Log out/i)).toHaveCount(0);
+    } finally {
+      await guestContext.close();
+      await serverEditPage.goto(CAS_SERVER_ID);
+      await serverEditPage.setAutologin(false);
+      await serverEditPage.save();
+    }
+  });
 });
