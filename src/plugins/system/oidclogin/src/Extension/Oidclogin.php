@@ -70,6 +70,11 @@ use Throwable;
 class Oidclogin extends CMSPlugin
 {
     /**
+     * Query parameters a provider adds to the redirect_uri when it answers an authorization request.
+     */
+    private const CALLBACK_PARAMS = ['code', 'state', 'error', 'error_description', 'session_state', 'iss'];
+
+    /**
      * @var ServerTable|null
      */
     protected $server;
@@ -508,19 +513,6 @@ class Oidclogin extends CMSPlugin
                 Log::WARNING
             );
 
-            // Restore the original URL after failed silent authentication.
-            if (
-                $app->isClient('site')
-                && $transaction !== null
-                && ($transaction['prompt_none'] ?? '0') === '1'
-                && !$code
-                && in_array($error, ['login_required', 'interaction_required'], true)
-                && $redirectUri !== ''
-                && Uri::isInternal($redirectUri)
-            ) {
-                $app->redirect($redirectUri, 302);
-            }
-
             return;
         }
 
@@ -582,7 +574,7 @@ class Oidclogin extends CMSPlugin
 
         $service = Uri::getInstance();
 
-        foreach (['code', 'state', 'error', 'error_description', 'session_state', 'iss'] as $var) {
+        foreach (self::CALLBACK_PARAMS as $var) {
             $service->delVar($var);
         }
 
@@ -1044,6 +1036,7 @@ class Oidclogin extends CMSPlugin
             return null;
         }
 
+        $redirectUri = self::withoutCallbackParams($redirectUri);
         $state = bin2hex(random_bytes(16));
         $nonce = bin2hex(random_bytes(16));
         $verifier = $this->base64UrlEncode(random_bytes(32));
@@ -1056,12 +1049,7 @@ class Oidclogin extends CMSPlugin
         $app->setUserState($transactionsKey, LoginTransactions::add(
             is_string($stored) ? $stored : null,
             $state,
-            [
-                'nonce' => $nonce,
-                'verifier' => $verifier,
-                'redirect_uri' => $redirectUri,
-                'prompt_none' => $promptNone ? '1' : '0',
-            ],
+            ['nonce' => $nonce, 'verifier' => $verifier, 'redirect_uri' => $redirectUri],
             time()
         ));
 
@@ -1546,6 +1534,29 @@ class Oidclogin extends CMSPlugin
         }
 
         return 'unrecognised error code';
+    }
+
+    /**
+     * Drop a previous provider response from a URL about to become a redirect_uri. After a
+     * failed login (a silent autologin's login_required, a cancel at the provider) the visitor
+     * stays on the callback URL, and a retry from that page would send its error and state on:
+     * the provider rejects the redirect_uri, and the returning error rejects the login (#331).
+     * A URL without them is returned unchanged, so its encoding stays as the provider has it
+     * registered. Public for unit tests — not an extension API.
+     */
+    public static function withoutCallbackParams(string $url): string
+    {
+        $uri = new Uri($url);
+        $found = false;
+
+        foreach (self::CALLBACK_PARAMS as $var) {
+            if ($uri->hasVar($var)) {
+                $uri->delVar($var);
+                $found = true;
+            }
+        }
+
+        return $found ? $uri->toString() : $url;
     }
 
     /**
