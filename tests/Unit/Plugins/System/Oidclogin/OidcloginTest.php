@@ -324,6 +324,38 @@ class OidcloginTest extends TestCase
         $this->assertFalse(isset($response->groups));
     }
 
+    /**
+     * A page the provider returned to after a failed login still carries its response in the
+     * query. Sent back as the next redirect_uri, it fails the provider's redirect URI check, and
+     * its error would reject that login's own callback (#331).
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerRedirectUris')]
+    public function testWithoutCallbackParamsDropsTheProviderResponse(string $url, string $expected): void
+    {
+        $this->assertSame($expected, Oidclogin::withoutCallbackParams($url));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function providerRedirectUris(): array
+    {
+        return [
+            'failed silent login' => [
+                'https://example.test/?error=login_required&state=abc&iss=https%3A%2F%2Fidp.test',
+                'https://example.test/',
+            ],
+            'other query kept' => [
+                'https://example.test/index.php?option=com_content&error=access_denied&error_description=no&session_state=x',
+                'https://example.test/index.php?option=com_content',
+            ],
+            'clean url untouched' => [
+                'https://example.test/administrator/index.php?server=2&amp;option=com_login',
+                'https://example.test/administrator/index.php?server=2&amp;option=com_login',
+            ],
+        ];
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider('providerCallbackErrors')]
     public function testErrorCodeForLogKeepsOnlyAShortErrorCode(string $error, string $expected): void
     {

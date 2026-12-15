@@ -5,6 +5,8 @@ import {
   OIDC_KEYCLOAK_PASSWORD,
   OIDC_KEYCLOAK_USER_EMAIL,
 } from '../../fixtures/test-fixtures';
+import { SiteHomePage } from '../../pages/site/home.page';
+import { KeycloakLoginPage } from '../../pages/keycloak/login.page';
 
 const OIDC_SERVER_TITLE = 'Keycloak OIDC';
 const OIDC_SERVER_ID = 2;
@@ -245,6 +247,41 @@ test.describe('OIDC login with Keycloak', () => {
         guestPage.off('request', secondAuthListener);
       }
       expect(secondAuthHit).toBe(false);
+    } finally {
+      await guestContext.close();
+      await serverEditPage.goto(OIDC_SERVER_ID);
+      await serverEditPage.setAutologin(false);
+      await serverEditPage.save();
+    }
+  });
+
+  // #331: a failed silent autologin leaves the visitor on /?error=login_required&state=...; a
+  // manual login from that page must not send those parameters on as its redirect_uri.
+  test('manual OIDC login works after a failed autologin', async ({ serverEditPage, authenticatedAdminPage, browser }) => {
+    void authenticatedAdminPage;
+    await serverEditPage.goto(OIDC_SERVER_ID);
+    await serverEditPage.setAutologin(true);
+    await serverEditPage.save();
+
+    const guestContext = await browser.newContext({ ignoreHTTPSErrors: true });
+    const guestPage = await guestContext.newPage();
+    const siteHomePage = new SiteHomePage(guestPage);
+
+    try {
+      await guestPage.goto('/', { waitUntil: 'commit' });
+      await guestPage.waitForURL(/www\.dev\.localhost.*error=login_required/, { timeout: 15000 });
+
+      const authRequest = guestPage.waitForRequest(
+        (request) => request.url().includes('/protocol/openid-connect/auth') && !request.url().includes('prompt=none'),
+      );
+      await siteHomePage.clickExternalLogin(OIDC_SERVER_TITLE);
+      const redirectUri = new URL((await authRequest).url()).searchParams.get('redirect_uri') ?? '';
+      expect(new URL(redirectUri).searchParams.has('error')).toBe(false);
+      expect(new URL(redirectUri).searchParams.has('state')).toBe(false);
+
+      await new KeycloakLoginPage(guestPage).login(OIDC_KEYCLOAK_USERNAME, OIDC_KEYCLOAK_PASSWORD);
+      await guestPage.waitForURL(/^https:\/\/www\.dev\.localhost/, { timeout: 15000 });
+      await expect(siteHomePage.logoutButton).toBeVisible();
     } finally {
       await guestContext.close();
       await serverEditPage.goto(OIDC_SERVER_ID);
