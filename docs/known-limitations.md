@@ -5,6 +5,7 @@ Short index for operators and integrators. The root [README](../README.md) links
 | Topic | Summary |
 | --- | --- |
 | [One server per account](#one-server-per-account) | Account binds to first server used; rebind is admin-only |
+| [Open sessions](#open-sessions) | Unpublishing a server or unbinding an account does not end sessions already logged in |
 | [Keycloak role claims](#keycloak-role-claims) | Roles must be on ID Token / UserInfo, not only the access token |
 | [OIDC `username_claim` default](#oidc-username_claim-default) | Defaults to `email`, not `preferred_username` |
 | [CAS email verification](#cas-email-verification) | Opt-in `email_verified_xpath`; cookbook of XPath shapes |
@@ -20,6 +21,14 @@ A Joomla account binds to the specific external server (CAS or OIDC) it first au
 
 **Rebind howto (admin UI and SQL):** [server-binding.md](server-binding.md)  
 **Design decision:** [ADR 0001](adr/0001-one-account-binds-one-external-login-server.md)
+
+---
+
+## Open sessions
+
+Unpublishing or deleting a server, unbinding an account, or disabling an account's Joomla login stops **new** logins only. A visitor who is already logged in stays logged in until the session expires or they log out, because Joomla can keep sessions outside the database (for example in Redis), where the extension cannot end them reliably.
+
+To end them now, block the account in **Users** (Joomla refuses a blocked account's next request), or end its session under **System → Manage → User Sessions** where available, or lower the session lifetime in **Global Configuration**.
 
 ---
 

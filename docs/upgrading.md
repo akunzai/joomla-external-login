@@ -9,6 +9,10 @@ When a server binds accounts by username, the username the login server sends mu
 - **No change for case:** `Bob` still reaches `bob`.
 - **Accounts whose Joomla username differs from the login server's in more than case** (for example an accent added on one side) must be renamed in Joomla to match before their next login.
 
+## 5.4.2 (Disable for all users)
+
+**External Login → Users → Enable/Disable Global → Disable for all users** now keeps the accounts that have no Joomla password bound to the server, as the per-account **Disable External Login** already did. Unbound, such an account could log in through a remember-me cookie or a passkey without the identity provider. To unbind one, enable its Joomla login first.
+
 ## 5.4.1 (CAS service URL)
 
 Every CAS login now sends a service URL with an extra `cas_nonce` query parameter, for example `https://example.org/administrator/index.php?server=1&cas_nonce=…`. Joomla accepts the returning ticket only in the browser session that started the login. It applies to every CAS server; there is no option to turn it off.

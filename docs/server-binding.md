@@ -42,7 +42,7 @@ You do **not** need to Disable first. Using **Enable External Login** again with
 ### Tips
 
 - Pure SSO accounts (empty Joomla password) may not support **Disable External Login** (that path requires a non-empty password). Prefer Enable + pick the new server.
-- **Enable/Disable Global** (modal with “Activate for all users” / “Disable for all users”) rebinds or clears **every** account for a server — use only for deliberate site-wide migration.
+- **Enable/Disable Global** (modal with “Activate for all users” / “Disable for all users”) rebinds or clears **every** account for a server — use only for deliberate site-wide migration. Disable keeps accounts that have no Joomla password bound, like the per-account action; enable their Joomla login first to unbind them.
 
 ## How to rebind via SQL (emergency / bulk)
 

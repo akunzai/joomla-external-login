@@ -150,12 +150,17 @@ class UserModel extends BaseDatabaseModel
      */
     public function disableExternalloginGlobal($sid, ?callable $mayChange = null)
     {
-        // Attempt to change the state of the records.
-        $query = $this->_db->getQuery(true);
-        $query->select('user_id');
-        $query->from('#__externallogin_users');
-        $query->where('server_id = ' . (int) $sid);
-        $this->_db->setQuery($query);
+        // Like disableExternallogin(), keep the accounts that have no Joomla password: unbound,
+        // nothing would stop a remember-me cookie or a passkey from logging them in without the
+        // identity provider.
+        $db = $this->_db;
+        $query = $db->getQuery(true);
+        $query->select($db->quoteName('e.user_id'));
+        $query->from($db->quoteName('#__externallogin_users', 'e'));
+        $query->join('INNER', $db->quoteName('#__users', 'u'), $db->quoteName('u.id') . ' = ' . $db->quoteName('e.user_id'));
+        $query->where($db->quoteName('e.server_id') . ' = ' . (int) $sid);
+        $query->where($db->quoteName('u.password') . ' <> ' . $db->quote(''));
+        $db->setQuery($query);
 
         // Get application
         $app = Factory::getApplication();
