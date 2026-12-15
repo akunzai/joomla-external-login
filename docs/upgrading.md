@@ -4,7 +4,7 @@ Release-specific steps, newest first. Upload `pkg_externallogin.zip` over the ex
 
 ## 5.4.2 (usernames must match the account)
 
-When a server binds accounts by username, the username the login server sends must now equal the Joomla account's username, apart from letter case. Before, the database comparison also ignored accents and trailing spaces, so `évé` or `eve ` reached the account `eve`. Such a login is now refused with a message and an always-on warning in the External Login log.
+When a server binds accounts by username, the username the login server sends must now equal the Joomla account's username, apart from letter case. Before, the database comparison also ignored accents and trailing spaces, so `évé`, or `eve` followed by a space, reached the account `eve`. Such a login is now refused with a message and an always-on warning in the External Login log.
 
 - **No change for case:** `Bob` still reaches `bob`.
 - **Accounts whose Joomla username differs from the login server's in more than case** (for example an accent added on one side) must be renamed in Joomla to match before their next login.
