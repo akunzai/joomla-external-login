@@ -44,6 +44,7 @@ use Joomla\Plugin\System\Oidclogin\Claims\ClaimsResolver;
 use Joomla\Plugin\System\Oidclogin\Claims\IdTokenClaimsValidator;
 use Joomla\Plugin\System\Oidclogin\Discovery\DiscoveryValidator;
 use Joomla\Plugin\System\Oidclogin\Jwk\JwkConverter;
+use Joomla\Plugin\System\Oidclogin\Session\CallbackTarget;
 use Joomla\Plugin\System\Oidclogin\Session\LoginTransactions;
 use Joomla\Registry\Registry;
 use Lcobucci\Clock\SystemClock;
@@ -485,6 +486,10 @@ class Oidclogin extends CMSPlugin
         $verifier = is_string($transaction['verifier'] ?? null) ? $transaction['verifier'] : '';
         $redirectUri = is_string($transaction['redirect_uri'] ?? null) ? $transaction['redirect_uri'] : '';
 
+        if (isset($transaction['client']) && $transaction['client'] !== ($app->isClient('administrator') ? 'administrator' : 'site')) {
+            return;
+        }
+
         if ($transaction !== null && !$error && ($nonce === '' || $verifier === '' || $redirectUri === '')) {
             $this->log($params, 'log_login', 'system-oidclogin-login', 'Rejected OIDC callback on server ' . $serverID . ' (incomplete login transaction)', Log::WARNING);
 
@@ -596,6 +601,15 @@ class Oidclogin extends CMSPlugin
 
         if ($return == 'index.php?option=com_login') {
             $return = 'index.php';
+        }
+
+        if (isset($transaction['return'])) {
+            $return = CallbackTarget::validate((string) $transaction['return'], Uri::root(), $app->isClient('administrator'))
+                ?? 'index.php';
+
+            if (!$app->isClient('administrator') && $return === Uri::root()) {
+                $return = 'index.php';
+            }
         }
 
         $request = $input->getInputForRequestMethod();
@@ -1044,12 +1058,23 @@ class Oidclogin extends CMSPlugin
 
         /** @var CMSApplication */
         $app = Factory::getApplication();
+        $data = ['nonce' => $nonce, 'verifier' => $verifier, 'redirect_uri' => $redirectUri];
+
+        if ($params->get('fixed_callback', 0)) {
+            $administrator = $app->isClient('administrator');
+            $data['return'] = CallbackTarget::validate($redirectUri, Uri::root(), $administrator)
+                ?? CallbackTarget::callback(Uri::root(), $administrator, (int) $serverID);
+            $data['client'] = $administrator ? 'administrator' : 'site';
+            $redirectUri = CallbackTarget::callback(Uri::root(), $administrator, (int) $serverID);
+            $data['redirect_uri'] = $redirectUri;
+        }
+
         $transactionsKey = 'system.oidclogin.transactions.' . $serverID;
         $stored = $app->getUserState($transactionsKey);
         $app->setUserState($transactionsKey, LoginTransactions::add(
             is_string($stored) ? $stored : null,
             $state,
-            ['nonce' => $nonce, 'verifier' => $verifier, 'redirect_uri' => $redirectUri],
+            $data,
             time()
         ));
 
