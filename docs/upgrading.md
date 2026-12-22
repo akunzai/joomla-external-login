@@ -2,6 +2,14 @@
 
 Release-specific steps, newest first. Upload `pkg_externallogin.zip` over the existing package, or use Joomla Update, then check the notes for every version you skipped.
 
+## 5.4.3 (uninstalling)
+
+Uninstalling the **External Login package** now removes everything it installed. Before, its plugins stayed behind, and any enabled one stopped the site and administrator with HTTP 500 because the component was gone.
+
+- **Update to 5.4.3 before you uninstall**: Joomla uses the installed package's manifest.
+- **The component, modules and plugins can no longer be uninstalled one by one.** Disable the ones you do not use.
+- **A site already stopped by an earlier uninstall**: in the database, set `enabled` to `0` in `#__extensions` for the plugins `externallogin` (folders `authentication` and `system`), `caslogin` and `oidclogin` (folder `system`), and `cbexternallogin` (folder `user`). Then install 5.4.3, and either enable the plugins again or uninstall the package.
+
 ## 5.4.3 (sites first installed before 3.2.2)
 
 Releases before 3.2.2 installed the component manifest as `externallogin.xml`. If that file was still in `administrator/components/com_externallogin/`, Joomla ignored the current manifest and the External Login pages returned HTTP 500 on 5.x. The update now removes it.

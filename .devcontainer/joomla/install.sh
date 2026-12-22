@@ -100,7 +100,7 @@ dc_exec -w /workspace joomla ./bundle.sh >/dev/null
 if dc_exec joomla test -f /var/www/html/cli/joomla.php; then
 
   if [[ "${1:-}" == "--force" ]]; then
-    dc_exec joomla bash -c "php /var/www/html/cli/joomla.php extension:list | grep -iE 'magebridge' | awk '{print \$2}' | xargs -I{} php /var/www/html/cli/joomla.php extension:remove -n {}" || true
+    dc_exec joomla bash -c "php /var/www/html/cli/joomla.php extension:list | grep pkg_externallogin | awk '{print \$2}' | xargs -I{} php /var/www/html/cli/joomla.php extension:remove -n {}" || true
   fi
 
   dc_exec joomla php /var/www/html/cli/joomla.php extension:install --path /workspace/dist/pkg_externallogin.zip
