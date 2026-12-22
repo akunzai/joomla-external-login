@@ -52,8 +52,8 @@ php /var/www/html/cli/joomla.php extension:install --path /workspace/dist/pkg_ex
 # List
 php /var/www/html/cli/joomla.php extension:list | grep -iE '(external|caslogin)'
 
-# Remove
-bash -c "php /var/www/html/cli/joomla.php extension:list | grep -iE '(external|caslogin)' | awk '{print \$2}' | xargs -I{} php /var/www/html/cli/joomla.php extension:remove -n {}"
+# Remove (the package only; its extensions cannot be removed one by one)
+bash -c "php /var/www/html/cli/joomla.php extension:list | grep pkg_externallogin | awk '{print \$2}' | xargs -I{} php /var/www/html/cli/joomla.php extension:remove -n {}"
 ```
 
 ## Quick File Copy (rapid iteration)

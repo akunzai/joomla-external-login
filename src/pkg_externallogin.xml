@@ -18,19 +18,23 @@
 	<url>https://www.github/akunzai/joomla-externallogin</url>
 	<packagename>externallogin</packagename>
 
+	<!-- The plugins stop the whole site when the component is gone, so only the package can be removed -->
+	<blockChildUninstall>true</blockChildUninstall>
+
 	<languages folder="language">
 		<language tag="en-GB">en-GB/pkg_externallogin.sys.ini</language>
 	</languages>
 
+	<!-- Each id and group must equal the installed ones (no plg_ prefix), or Joomla cannot remove it with the package -->
 	<files folder="packages">
 		<file type="component" id="com_externallogin">com_externallogin.zip</file>
 		<file type="module" id="mod_externallogin_site" client="site">mod_externallogin_site.zip</file>
 		<file type="module" id="mod_externallogin_admin" client="administrator">mod_externallogin_admin.zip</file>
-		<file type="plugin" id="plg_authentication_externallogin" group="authentication">plg_authentication_externallogin.zip</file>
-		<file type="plugin" id="plg_system_externallogin" group="system">plg_system_externallogin.zip</file>
-		<file type="plugin" id="plg_system_caslogin" group="system">plg_system_caslogin.zip</file>
-		<file type="plugin" id="plg_system_oidclogin" group="system">plg_system_oidclogin.zip</file>
-		<file type="plugin" id="plg_user_cbexternallogin" group="system">plg_user_cbexternallogin.zip</file>
+		<file type="plugin" id="externallogin" group="authentication">plg_authentication_externallogin.zip</file>
+		<file type="plugin" id="externallogin" group="system">plg_system_externallogin.zip</file>
+		<file type="plugin" id="caslogin" group="system">plg_system_caslogin.zip</file>
+		<file type="plugin" id="oidclogin" group="system">plg_system_oidclogin.zip</file>
+		<file type="plugin" id="cbexternallogin" group="user">plg_user_cbexternallogin.zip</file>
 	</files>
 
 	<!-- UPDATESERVER DEFINITION -->
