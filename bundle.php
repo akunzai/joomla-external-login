@@ -14,7 +14,8 @@ if ($argc < 3) {
 }
 $file = $argv[1];
 if (!file_exists($file)) {
-	exit("Failed to open $file.");
+	fwrite(STDERR, "Failed to open $file.\n");
+	exit(1);
 }
 $builder = new JoomlaArchiveBuilder($file);
 $zipPath = $argv[2];
@@ -119,9 +120,6 @@ class JoomlaArchiveBuilder
 	{
 		$script = (string) $this->xml->scriptfile;
 		if ($script === '') return;
-		if (!is_file($this->joinPaths($this->prefix, $script))) {
-			throw new Exception("Failed to find the installer script $script.");
-		}
 		$this->addFile($script);
 	}
 
@@ -130,7 +128,9 @@ class JoomlaArchiveBuilder
 		$path = (str_starts_with($file, $this->prefix)) ? $file : $this->joinPaths($this->prefix, $folder, $file);
 		$entry = str_replace($this->prefix, "", $path);
 		echo "Adding: $path\t$entry\n";
-		$this->zip->addFile($path, $entry);
+		if (!is_file($path) || !$this->zip->addFile($path, $entry)) {
+			throw new Exception("Failed to add $path.");
+		}
 	}
 
 	private function addDirectory($path)
