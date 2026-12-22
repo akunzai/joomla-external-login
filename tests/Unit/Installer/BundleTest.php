@@ -46,6 +46,23 @@ class BundleTest extends TestCase
         $this->assertStringContainsString('script.php', $output);
     }
 
+    public function testFailsWhenAListedFileIsMissing(): void
+    {
+        file_put_contents($this->dir . '/com_demo.xml', '<extension type="component"><files><filename>demo.php</filename></files></extension>');
+
+        [$exitCode, $output] = $this->bundle();
+
+        $this->assertNotSame(0, $exitCode);
+        $this->assertStringContainsString('demo.php', $output);
+    }
+
+    public function testFailsWhenTheManifestIsMissing(): void
+    {
+        unlink($this->dir . '/com_demo.xml');
+
+        $this->assertNotSame(0, $this->bundle()[0]);
+    }
+
     /**
      * @return array{int, string}
      */

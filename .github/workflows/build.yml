@@ -7,6 +7,8 @@ on:
     paths:
       - 'src/**'
       - 'tests/**'
+      - 'bundle.php'
+      - 'bundle.sh'
       - 'composer.json'
       - 'composer.lock'
       - '.php-cs-fixer.dist.php'
@@ -52,6 +54,8 @@ jobs:
         run: composer lint
       - name: PHPStan Static Analysis
         run: composer exec phpstan -- analyse --no-progress --no-interaction
+      - name: Bundle the package
+        run: ./bundle.sh
 
   test:
     name: Test (PHP ${{ matrix.php }})
