@@ -48,6 +48,7 @@ class JoomlaArchiveBuilder
 		$this->zip->open($zipFile, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 		$this->addFile($this->file);
 		$this->addFiles();
+		$this->addScriptFile();
 		$this->addLanguages();
 		$this->addMediaFiles();
 		$this->zip->close();
@@ -107,6 +108,21 @@ class JoomlaArchiveBuilder
 				$this->addFile($filename, $this->xml->administration->files->attributes()->folder);
 			}
 		}
+	}
+
+	/**
+	 * Joomla looks for the installer script next to the manifest and skips it silently when it is not there.
+	 *
+	 * @see https://manual.joomla.org/docs/building-extensions/install-update/installation/manifest/#script-file
+	 */
+	private function addScriptFile()
+	{
+		$script = (string) $this->xml->scriptfile;
+		if ($script === '') return;
+		if (!is_file($this->joinPaths($this->prefix, $script))) {
+			throw new Exception("Failed to find the installer script $script.");
+		}
+		$this->addFile($script);
 	}
 
 	private function addFile($file, $folder = null)

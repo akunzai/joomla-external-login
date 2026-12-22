@@ -2,6 +2,12 @@
 
 Release-specific steps, newest first. Upload `pkg_externallogin.zip` over the existing package, or use Joomla Update, then check the notes for every version you skipped.
 
+## 5.4.3 (sites first installed before 3.2.2)
+
+Releases before 3.2.2 installed the component manifest as `externallogin.xml`. If that file was still in `administrator/components/com_externallogin/`, Joomla ignored the current manifest and the External Login pages returned HTTP 500 on 5.x. The update now removes it.
+
+- **No action is needed**: installing 5.4.3 over the existing package repairs an affected site.
+
 ## 5.4.2 (server settings need a Super User)
 
 Only Super Users can create, edit, delete, publish or unpublish External Login servers. Before, `core.admin` on Users was enough, and Joomla's default Administrator group holds it. A server decides which identity logs in to the accounts bound to it and which groups they get, Super Users included, so changing one is as powerful as being a Super User.
