@@ -9,6 +9,8 @@ $finder = Finder::create()
 
 $config = new Config();
 return $config
+	// PHP 8.6 runs the checks (bin/php), and 3.95 supports syntax up to 8.5 only
+	->setUnsupportedPhpVersionAllowed(true)
 	->setParallelConfig(ParallelConfigFactory::detect())
 	->setRules([
 		'@PSR12' => true,

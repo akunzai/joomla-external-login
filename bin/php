@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+#
+# Run PHP in a container, so that the host needs a container engine only.
+# bin/composer is the same script under another name; mise puts bin/ on the PATH.
+#
+#   CONTAINER_ENGINE   docker or podman; without it the engine of CONTAINER_COMPOSE
+#                      ("podman compose"), which scripts/setup.sh saves, or docker
+
+set -euo pipefail
+
+command=$(basename "$0")
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+context=$root/.devcontainer/php
+compose=${CONTAINER_COMPOSE:-docker}
+compose=${compose%% *}
+engine=${CONTAINER_ENGINE:-${compose%-compose}}
+
+if ! "$engine" version >/dev/null 2>&1; then
+  echo "$command runs in a container, and '$engine' does not answer. Start it, or set CONTAINER_ENGINE." >&2
+  exit 1
+fi
+
+# The tag follows the Dockerfile, so a change to it builds a new image
+image=externallogin-php:$(cksum <"$context/Dockerfile" | cut -d' ' -f1)
+if ! "$engine" image inspect "$image" >/dev/null 2>&1; then
+  echo "Building $image ..." >&2
+  "$engine" build --tag "$image" "$context" >&2
+fi
+
+cache=${COMPOSER_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/composer}
+mkdir -p "$cache"
+
+# The repository keeps its host path, so that paths in the output work on the host
+options=(--rm --interactive --init
+  --volume "$root:$root" --workdir "$(pwd -P)"
+  --volume "$cache:/tmp/composer-cache"
+  --env HOME=/tmp --env COMPOSER_CACHE_DIR=/tmp/composer-cache --env COMPOSER_AUTH
+  --user "$(id -u):$(id -g)")
+
+if [ -t 0 ] && [ -t 1 ]; then
+  options+=(--tty)
+fi
+
+# Rootless Podman maps the host user to root unless told to keep it
+if [ "$(basename "$engine")" = podman ]; then
+  options+=(--userns keep-id)
+fi
+
+exec "$engine" run "${options[@]}" "$image" "$command" "$@"

@@ -2,7 +2,7 @@
 
 Joomla 5/6 extension package providing external authentication (CAS, OIDC) and user synchronization.
 
-Toolchain SSOT: `mise.toml` — run `mise install` for PHP, Composer, Bun.
+Toolchain SSOT: `mise.toml` — run `mise install` for Bun. PHP and Composer run in a container through `bin/php` and `bin/composer`, which mise puts on the `PATH`, so the container engine must be running; where mise is not activated, call them as `bin/composer test`.
 
 ## Pointers
 
