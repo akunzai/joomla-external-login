@@ -20,6 +20,8 @@ The [Joomla!](https://www.joomla.org/) authentication extension allows to login 
 
 ## Getting Started
 
+The commands below need PHP and Composer on the host. To run them in a container instead, install [mise](https://mise.jdx.dev/) and Podman or Docker, then run `mise trust` and `mise install`.
+
 ```sh
 # install dependencies
 composer install

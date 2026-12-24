@@ -407,7 +407,7 @@ TOTAL_STAGES=8
 intro
 
 stage "Toolchain"
-say "mise pins PHP, Composer and Bun (mise.toml)."
+say "mise installs Bun; PHP and Composer run in a container (mise.toml, bin/php)."
 if ! report check_toolchain; then
   if command -v mise >/dev/null 2>&1 && confirm "Run 'mise install' now?"; then
     mise install

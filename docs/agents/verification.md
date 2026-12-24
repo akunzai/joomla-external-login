@@ -47,7 +47,8 @@ Run once, by a person. The start command fails until they are done.
 `scripts/setup.sh` walks through the E2E ones; an agent confirms them with
 `scripts/setup.sh --check`, which never prompts and prints one ✓/✗ line per check.
 
-- [ ] Install toolchain via `mise install` (PHP 8.4, Composer, Bun)
+- [ ] Install a container engine and start it: `bin/php` and `bin/composer` run PHP and Composer in it (the engine of `CONTAINER_COMPOSE`, else Docker)
+- [ ] Install toolchain via `mise install` (Bun, and `bin/` on the `PATH`)
 - [ ] Run `composer install` in repository root
 - [ ] For E2E / dev stack: generate TLS materials without `sudo` (`.devcontainer/generate-certs.sh .secrets`). Trusting the CA in a browser, including macOS without `sudo`, is in `.devcontainer/README.md`. `*.dev.localhost` needs no `/etc/hosts` entry.
 
