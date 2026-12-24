@@ -104,6 +104,8 @@ jobs:
       - name: Setup mise
         uses: jdx/mise-action@v4
         with:
+          # PHP and Composer run in the containers; the runner needs Bun only
+          install_args: bun
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Cache Bun install
