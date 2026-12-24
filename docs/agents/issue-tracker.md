@@ -10,7 +10,7 @@ Write issue titles and descriptions in **English**.
 
 ## Conventions
 
-- **Create**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
+- **Create**: `gh issue create --title "..." --body-file <file>`. For a multi-line body, pass `-` and feed a quoted heredoc on standard input; never nest the heredoc in `$(...)`, which bash 3.2 breaks on an apostrophe.
 - **Read**: `gh issue view <number> --comments`
 - **List**: `gh issue list --state open --json number,title,labels`
 - **Comment**: `gh issue comment <number> --body "..."`
