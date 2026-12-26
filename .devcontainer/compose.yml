@@ -19,10 +19,6 @@ services:
         source: ${LOCAL_WORKSPACE_FOLDER:-..}/.devcontainer/php.ini
         target: /usr/local/etc/php/php.ini
         read_only: true
-      - type: bind
-        source: ${LOCAL_WORKSPACE_FOLDER:-..}/.vscode
-        target: /var/www/html/.vscode
-        consistency: cached
     environment:
       JOOMLA_DB_HOST: ${JOOMLA_DB_HOST:-mysql}
       JOOMLA_DB_PASSWORD: ${JOOMLA_DB_PASSWORD:-${MYSQL_ROOT_PASSWORD:-secret}}

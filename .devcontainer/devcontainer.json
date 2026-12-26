@@ -6,30 +6,5 @@
   "workspaceFolder": "/workspace",
   "remoteEnv": {
     "LOCAL_WORKSPACE_FOLDER": "${localWorkspaceFolder}"
-  },
-  "mounts": [
-    "source=${localEnv:HOME}/.local/share/opencode/auth.json,target=/tmp/opencode-auth.json,type=bind,consistency=cached"
-  ],
-  "customizations": {
-    "vscode": {
-      "extensions": [
-        "bmewburn.vscode-intelephense-client",
-        "fill-labs.dependi",
-        "mhutchie.git-graph",
-        "ms-azuretools.vscode-containers",
-        "redhat.vscode-xml",
-        "xdebug.php-debug"
-      ],
-      "settings": {
-        "php.validate.executablePath": "/usr/local/bin/php"
-      }
-    }
-  },
-  // https://containers.dev/features
-  "features": {
-    "ghcr.io/danzilberdan/devcontainers/opencode:0": {},
-    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
-      "moby": false
-    }
   }
 }
