@@ -131,7 +131,7 @@ services:
 
   traefik:
     # https://hub.docker.com/_/traefik — pin v3 line (same idea as mysql)
-    image: traefik:v3.7
+    image: traefik:v3.8
     networks:
       default:
         # getent and PHP gethostbyname follow these aliases. curl does not.
